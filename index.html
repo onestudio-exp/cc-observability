@@ -156,6 +156,19 @@
   .err{color:var(--red);border:1px solid var(--red);border-radius:8px;padding:12px}
   .footer{color:var(--muted);font-size:11px;border-top:1px solid var(--border-dim);
     margin-top:30px;padding-top:12px}
+
+  /* usage index sections */
+  .bar-fill{display:inline-block;height:8px;background:var(--accent);border-radius:3px;min-width:2px}
+  .week-row{display:flex;align-items:center;gap:8px;margin:3px 0}
+  .week-label{color:var(--muted);width:80px;font-size:11px;flex-shrink:0}
+  .week-bar{height:10px;background:var(--accent);border-radius:3px;min-width:2px}
+  .week-count{font-size:11px;min-width:28px;color:var(--muted)}
+  .noindex{border:1px solid var(--border-dim);border-radius:8px;padding:16px;color:var(--fg2);margin:4px 0}
+  .noindex code{color:var(--accent)}
+  .noindex p{margin:0 0 6px}
+  .noindex p.dim{color:var(--muted);font-size:11.5px}
+  .sec-sub-head{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px;margin:14px 0 4px}
+
   ::-webkit-scrollbar{height:10px;width:10px}
   ::-webkit-scrollbar-thumb{background:var(--border);border-radius:6px}
   ::-webkit-scrollbar-track{background:transparent}
@@ -185,6 +198,7 @@
 <script>
 const $ = (s,r=document)=>r.querySelector(s);
 let DATA=null, sortKey='lastActivity', sortDir=-1, filter='', autoTimer=null;
+let USAGE=null;
 let openSection='projects';      // accordion: which top-level section is open (first open by default)
 let treeOpen=new Set();          // expanded folder nodes / project subtrees / worktrees (by path)
 let expanded=new Set();          // which rows show their detail panel (by enc/key)
@@ -233,6 +247,14 @@ async function load(force){
   }catch(e){
     $('#app').innerHTML = '<div class="err">failed to load data: '+esc(e.message)+'</div>';
   }
+}
+
+async function loadUsage(){
+  try{
+    const r = await fetch('/api/usage');
+    USAGE = await r.json();
+  }catch(e){ USAGE = {indexExists:false}; }
+  if(DATA) render();
 }
 
 function statStrip(s){
@@ -509,16 +531,175 @@ function agentsBody(d){
     '<span class="empty">no user-level agents in ~/.claude/agents — agents are provided by the plugins section above</span>';
 }
 
+function noIndexMsg(){
+  return '<div class="noindex">'+
+    '<p>No usage index found. Run <code>python3 index.py</code> from the cc-observe directory to build it.</p>'+
+    '<p class="dim">The indexer scans your transcript history for skill invocations and model usage. First run may take a few minutes for large histories.</p>'+
+  '</div>';
+}
+
+function buildRecentTable(recent, filterVal){
+  const items = filterVal
+    ? recent.filter(inv=>(inv.skill||'').toLowerCase().includes(filterVal)||(inv.project||'').toLowerCase().includes(filterVal))
+    : recent;
+  if(!items.length) return '<div class="empty">no matches</div>';
+  let html='<table><thead><tr><th>time</th><th>skill</th><th>project</th><th>prompt</th></tr></thead><tbody>';
+  for(const inv of items){
+    const parts=(inv.project||'').split('-');
+    const projShort=parts.length>2?parts.slice(-2).join('/'):(inv.project||'—');
+    const preview=(inv.promptPreview||'');
+    const previewShort=preview.length>60?preview.slice(0,60)+'…':preview;
+    html+='<tr><td class="dim">'+relTime(inv.ts?new Date(inv.ts).getTime()/1000:null)+'</td>'+
+      '<td class="accent">'+esc(inv.skill)+'</td>'+
+      '<td class="dim">'+esc(projShort)+'</td>'+
+      '<td class="dim">'+esc(previewShort)+'</td></tr>';
+  }
+  html+='</tbody></table>';
+  return html;
+}
+
+function skillsBody(){
+  if(!USAGE||!USAGE.indexExists) return noIndexMsg();
+  const ss=USAGE.skillStats||{};
+  const skills=ss.bySkill||[];
+  const weekly=ss.byWeek||[];
+  const recent=(ss.recent||[]).slice(0,50);
+  const topSkill=ss.topSkill||'—';
+  const indexAge=USAGE.indexGeneratedAt?relTime(USAGE.indexGeneratedAt):(USAGE.indexAge||'—');
+
+  // Stat strip
+  let html='<div class="stats">'+
+    '<div class="stat"><div class="k">total skill calls</div><div class="v">'+(ss.total||0).toLocaleString()+'</div></div>'+
+    '<div class="stat"><div class="k">unique skills</div><div class="v">'+(ss.unique||0)+'</div></div>'+
+    '<div class="stat"><div class="k">top skill</div><div class="v" style="font-size:12px">'+esc(topSkill.length>22?topSkill.slice(0,22)+'…':topSkill)+'</div></div>'+
+    '<div class="stat"><div class="k">index age</div><div class="v" style="font-size:15px">'+esc(indexAge)+'</div></div>'+
+  '</div>';
+
+  // Top skills table (top 15)
+  const top15=skills.slice(0,15);
+  const maxCount=top15.length?top15[0].count:1;
+  html+='<table><thead><tr><th>skill</th><th class="r">calls</th><th>usage</th></tr></thead><tbody>';
+  for(const sk of top15){
+    const pct=Math.max(2,Math.round((sk.count/maxCount)*100));
+    html+='<tr><td class="accent">'+esc(sk.skill)+'</td><td class="r num">'+sk.count+'</td>'+
+      '<td><div class="bar-fill" style="width:'+pct+'%"></div></td></tr>';
+  }
+  html+='</tbody></table>';
+
+  // Weekly chart (last 16 weeks)
+  if(weekly.length){
+    const slice=weekly.slice(-16);
+    const maxW=Math.max(...slice.map(w=>w.count),1);
+    html+='<div class="sec-sub-head">weekly (last 16 weeks)</div>';
+    for(const w of slice){
+      const pct=Math.max(2,Math.round((w.count/maxW)*90)+5);
+      html+='<div class="week-row"><span class="week-label">'+esc(w.week)+'</span>'+
+        '<div class="week-bar" style="width:'+pct+'%"></div>'+
+        '<span class="week-count">'+w.count+'</span></div>';
+    }
+  }
+
+  // Recent invocations with filter
+  html+='<div class="prompt" style="margin:10px 0"><span class="chev">&gt;</span>'+
+    '<input id="skill-filter" placeholder="filter by skill or project…"></div>'+
+    '<div id="skill-recent-list">'+buildRecentTable(recent,'')+'</div>';
+
+  return html;
+}
+
+function modelsBody(){
+  if(!USAGE||!USAGE.indexExists) return noIndexMsg();
+  const ms=USAGE.modelStats||{};
+  const models=ms.byModel||[];
+  const weekly=ms.byWeek||[];
+  const byProject=ms.byProject||[];
+  const total=ms.total||0;
+  const topModel=ms.topModel||'—';
+
+  function modelColor(name){
+    const n=(name||'').toLowerCase();
+    if(n.includes('opus')) return 'var(--accent)';
+    if(n.includes('sonnet')) return 'var(--blue)';
+    if(n.includes('haiku')) return 'var(--green)';
+    if(n.includes('fable')) return 'var(--yellow)';
+    return 'var(--fg2)';
+  }
+
+  // Stat strip
+  let html='<div class="stats">'+
+    '<div class="stat"><div class="k">total responses</div><div class="v">'+total.toLocaleString()+'</div></div>'+
+    '<div class="stat"><div class="k">model count</div><div class="v">'+(ms.unique||0)+'</div></div>'+
+    '<div class="stat"><div class="k">top model</div><div class="v" style="font-size:12px;color:'+modelColor(topModel)+'">'+esc(topModel.length>22?topModel.slice(0,22)+'…':topModel)+'</div></div>'+
+  '</div>';
+
+  // By model table
+  const maxM=models.length?models[0].count:1;
+  html+='<table><thead><tr><th>model</th><th class="r">count</th><th class="r">%</th><th>usage</th></tr></thead><tbody>';
+  for(const m of models){
+    const pct=total>0?((m.count/total)*100).toFixed(1):'0';
+    const barPct=Math.max(2,Math.round((m.count/maxM)*100));
+    const col=modelColor(m.model);
+    html+='<tr><td style="color:'+col+'">'+esc(m.model)+'</td>'+
+      '<td class="r num">'+m.count.toLocaleString()+'</td>'+
+      '<td class="r num">'+pct+'%</td>'+
+      '<td><div class="bar-fill" style="width:'+barPct+'%;background:'+col+'"></div></td></tr>';
+  }
+  html+='</tbody></table>';
+
+  // Weekly chart (last 16 weeks)
+  if(weekly.length){
+    const slice=weekly.slice(-16);
+    const maxW=Math.max(...slice.map(w=>w.count),1);
+    html+='<div class="sec-sub-head">weekly (last 16 weeks)</div>';
+    for(const w of slice){
+      const pct=Math.max(2,Math.round((w.count/maxW)*90)+5);
+      const col=modelColor(w.topModel||'');
+      html+='<div class="week-row"><span class="week-label">'+esc(w.week)+'</span>'+
+        '<div class="week-bar" style="width:'+pct+'%;background:'+col+'"></div>'+
+        '<span class="week-count">'+w.count+'</span></div>';
+    }
+  }
+
+  // Per-project top 10
+  const top10=byProject.slice(0,10);
+  if(top10.length){
+    html+='<div class="sec-sub-head">top projects</div>';
+    html+='<table><thead><tr><th>project</th><th class="r">sessions</th><th>top model</th></tr></thead><tbody>';
+    for(const pp of top10){
+      const parts=(pp.project||'').split('-');
+      const projShort=parts.length>2?parts.slice(-2).join('/'):(pp.project||'—');
+      const byM=pp.byModel||{};
+      const topM=Object.keys(byM).length?Object.keys(byM).reduce((a,b)=>byM[a]>=byM[b]?a:b):'—';
+      const col=modelColor(topM);
+      html+='<tr><td class="dim">'+esc(projShort)+'</td>'+
+        '<td class="r num">'+pp.total+'</td>'+
+        '<td style="color:'+col+'">'+esc(topM)+'</td></tr>';
+    }
+    html+='</tbody></table>';
+  }
+
+  return html;
+}
+
 function render(){
   const d=DATA, s=d.summary;
   $('#meta').innerHTML='home '+esc(d.home)+'  ·  '+s.mainProjectCount+' projects · '+s.worktreeTotal+' worktrees · scanned '+
     new Date(d.generatedAt*1000).toLocaleTimeString()+'<span class="cursor"></span>';
   $('#scan').textContent='scan '+(d.scanMillis||0)+'ms';
+  const skillsCount = USAGE&&USAGE.indexExists
+    ? (USAGE.skillStats?(USAGE.skillStats.total||0).toLocaleString()+' calls · '+(USAGE.skillStats.unique||0)+' unique':'indexed')
+    : 'no index';
+  const modelsCount = USAGE&&USAGE.indexExists
+    ? (USAGE.modelStats?(USAGE.modelStats.total||0).toLocaleString()+' responses · '+(USAGE.modelStats.unique||0)+' models':'indexed')
+    : 'no index';
+
   $('#app').innerHTML =
     statStrip(s)+
     sectionBox('projects','projects',(d.backgroundAgents.jobs||[]).length+' agents · '+(s.paperclipCount||0)+' paperclip · '+s.mainProjectCount+' main · '+s.worktreeTotal+' worktrees',()=>projectsBody(d))+
     sectionBox('plugins','plugins',(d.userPlugins||[]).length+' user scope',()=>pluginsBody(d))+
-    sectionBox('agents','agents',(d.userAgents||[]).length+' user scope',()=>agentsBody(d));
+    sectionBox('agents','agents',(d.userAgents||[]).length+' user scope',()=>agentsBody(d))+
+    sectionBox('skills','skills & commands',skillsCount,()=>skillsBody())+
+    sectionBox('models','models & effort',modelsCount,()=>modelsBody());
   $('#footer').innerHTML='background-agents is pinned first in projects · ▸ toggles worktrees · '+
     'click a row for details + recent sessions · click a header to sort · source: '+esc(d.claudeDir);
 
@@ -552,10 +733,21 @@ function render(){
         .catch(()=>{sessionsCache[enc]={tooLarge:false,fileCount:0,sessions:[]}; render();});
     });
   }
+  // skill-filter: client-side filtering without full re-render
+  if(openSection==='skills'){
+    const sf=$('#skill-filter');
+    if(sf) sf.addEventListener('input',e=>{
+      const val=e.target.value.toLowerCase();
+      const list=$('#skill-recent-list');
+      if(!list||!USAGE||!USAGE.skillStats) return;
+      list.innerHTML=buildRecentTable((USAGE.skillStats.recent||[]).slice(0,50),val);
+    });
+  }
+
   saveState();
 }
 
-$('#refresh').addEventListener('click',()=>load(true));
+$('#refresh').addEventListener('click',()=>{ load(true); loadUsage(); });
 $('#filter').addEventListener('input',e=>{filter=e.target.value; if(filter) openSection='projects'; if(DATA) render();});
 $('#auto').addEventListener('click',function(){
   if(autoTimer){clearInterval(autoTimer);autoTimer=null;this.textContent='auto-refresh: off';this.classList.remove('on');}
@@ -563,6 +755,7 @@ $('#auto').addEventListener('click',function(){
 });
 loadState();
 load(false);
+loadUsage();
 </script>
 </body>
 </html>
