@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cc-observe</title>
+<style>
+  :root{
+    --bg:#1a1815; --bg2:#211f1c; --bg3:#2a2723; --bg4:#322e29;
+    --border:#38342f; --border-dim:#2c2925;
+    --fg:#e8e3d8; --fg2:#a7a093; --muted:#7d766a;
+    --accent:#d97757; --accent-dim:#a85c43;
+    --green:#8bbf86; --yellow:#d8b56b; --red:#df6b5f; --blue:#7fa8c9;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--fg)}
+  body{
+    font-family:"SF Mono","JetBrains Mono","Cascadia Code",Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+    font-size:13px; line-height:1.5; letter-spacing:.1px;
+    padding:22px 26px 60px; max-width:1180px; margin:0 auto;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--blue);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .dim{color:var(--muted)}
+  .accent{color:var(--accent)}
+  .green{color:var(--green)} .yellow{color:var(--yellow)} .red{color:var(--red)} .blue{color:var(--blue)}
+
+  /* welcome box — mimics Claude Code startup banner */
+  .welcome{
+    border:1px solid var(--border); border-radius:10px; padding:14px 18px;
+    background:linear-gradient(180deg,#211f1c,#1c1a17); margin-bottom:18px;
+  }
+  .welcome .title{color:var(--accent);font-weight:600;font-size:15px}
+  .welcome .title .star{margin-right:8px}
+  .welcome .sub{color:var(--fg2);margin-top:6px}
+  .welcome .meta{color:var(--muted);margin-top:10px;font-size:12px}
+  .cursor{display:inline-block;width:8px;height:15px;background:var(--accent);
+    margin-left:2px;vertical-align:-2px;animation:blink 1.1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+
+  /* toolbar */
+  .bar{display:flex;gap:10px;align-items:center;margin:14px 0 22px;flex-wrap:wrap}
+  .prompt{flex:1;min-width:240px;display:flex;align-items:center;gap:8px;
+    border:1px solid var(--border-dim);border-radius:8px;padding:7px 11px;background:var(--bg2)}
+  .prompt .chev{color:var(--accent);font-weight:700}
+  .prompt input{flex:1;background:transparent;border:0;outline:0;color:var(--fg);
+    font-family:inherit;font-size:13px}
+  .prompt input::placeholder{color:var(--muted)}
+  button{font-family:inherit;font-size:12px;cursor:pointer;color:var(--fg);
+    background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:7px 13px}
+  button:hover{background:var(--bg4);border-color:var(--accent-dim)}
+  button.on{color:var(--accent);border-color:var(--accent-dim)}
+  .scan{color:var(--muted);font-size:11px;white-space:nowrap}
+
+  /* stat strip */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:24px}
+  .stat{border:1px solid var(--border-dim);border-radius:9px;padding:11px 13px;background:var(--bg2)}
+  .stat .k{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.6px}
+  .stat .v{color:var(--accent);font-size:21px;font-weight:600;margin-top:3px}
+  .stat .v small{color:var(--fg2);font-size:12px;font-weight:400}
+
+  /* sections */
+  section{margin-bottom:30px}
+  h2{font-size:13px;font-weight:600;margin:0 0 12px;color:var(--fg)}
+  h2 .chev{color:var(--accent);margin-right:8px}
+  h2 .count{color:var(--muted);font-weight:400;margin-left:8px}
+
+  /* tables */
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{color:var(--muted);text-transform:uppercase;font-size:10px;letter-spacing:.5px;
+    font-weight:600;text-align:left;padding:6px 9px;border-bottom:1px solid var(--border);
+    cursor:pointer;user-select:none;white-space:nowrap}
+  th:hover{color:var(--fg2)}
+  th.r,td.r{text-align:right}
+  td{padding:6px 9px;border-bottom:1px solid var(--border-dim);vertical-align:top}
+  tbody tr:hover{background:var(--bg2)}
+  tr.clk{cursor:pointer}
+  tr.missing td{color:var(--muted)}
+  .path{color:var(--fg);word-break:break-all}
+  .badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:5px;
+    border:1px solid currentColor;line-height:1.4}
+  .num{font-variant-numeric:tabular-nums}
+  .dot{font-size:10px}
+  .tag{color:var(--muted)}
+
+  /* collapsible top-level sections (accordion) */
+  h2.sec{margin:0;padding:9px 2px;cursor:pointer;user-select:none;
+    border-bottom:1px solid var(--border-dim);display:flex;align-items:center}
+  h2.sec:hover{color:var(--accent)}
+  h2.sec .caret{color:var(--accent);width:16px;display:inline-block;font-size:11px}
+  h2.sec.open{border-bottom-color:transparent}
+  .sec-body{margin:12px 0 4px}
+
+  /* worktree rows nested under a project */
+  .wtcaret{cursor:pointer;color:var(--accent);display:inline-block;width:15px;text-align:center}
+  .wtcaret:hover{color:var(--fg)}
+  .wtspacer{display:inline-block;width:15px}
+  tr.wtrow td{background:#181613}
+  tr.wtrow .path{color:var(--fg2)}
+  tr.wtrow .branch{color:var(--muted);margin:0 5px 0 19px}
+
+  /* pinned rows (always first in projects) */
+  tr.pin td{background:linear-gradient(90deg,#2a201b,#201d1a);border-bottom:1px solid var(--border)}
+  tr.pin td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+  tr.pin .path{color:var(--accent);font-weight:600}
+  tr.pin .pinflag{font-size:9.5px;color:var(--accent);border:1px solid var(--accent-dim);
+    border-radius:5px;padding:1px 6px;margin-right:8px;text-transform:uppercase;letter-spacing:.5px}
+  /* paperclip pin — blue variant */
+  tr.pin.pc td{background:linear-gradient(90deg,#16222e,#172029)}
+  tr.pin.pc td:first-child{box-shadow:inset 3px 0 0 var(--blue)}
+  tr.pin.pc .path{color:var(--blue)}
+  tr.pin.pc .pinflag{color:var(--blue);border-color:#37597a}
+  tr.pcrow td{background:#141a20}
+  tr.pcrow .path{color:var(--fg2)}
+
+  /* folder tree */
+  tr.folder{cursor:pointer}
+  tr.folder:hover td{background:var(--bg2)}
+  tr.folder .fname{color:var(--fg)}
+  tr.folder .fcaret{color:var(--accent);display:inline-block;width:14px}
+  tr.folder .fcount{color:var(--muted)}
+  .ind{display:inline-block}
+  td.path .leaf{color:var(--fg)}
+
+  /* recent sessions list inside the detail panel */
+  .rs{margin-top:2px;display:flex;flex-direction:column;gap:4px}
+  .rs .row{display:flex;gap:10px;align-items:baseline}
+  .rs .ts{color:var(--accent);white-space:nowrap;font-size:11.5px;min-width:78px}
+  .rs .lbl{color:var(--fg2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rs .sz{color:var(--muted);white-space:nowrap;font-size:11px}
+  .memidx{margin:6px 0 0;padding:8px 10px;background:#15130f;border:1px solid var(--border-dim);
+    border-radius:6px;color:var(--fg2);font-size:11px;white-space:pre-wrap;max-height:170px;overflow:auto}
+
+  /* detail panel for expanded project row */
+  tr.detail td{background:#161410;border-bottom:1px solid var(--border)}
+  .kv{display:grid;grid-template-columns:120px 1fr;gap:4px 14px;font-size:12px}
+  .kv .key{color:var(--muted)}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
+  .chip{font-size:11px;background:var(--bg3);border:1px solid var(--border);
+    border-radius:5px;padding:1px 7px;color:var(--fg2)}
+
+  /* job/plugin cards */
+  .cards{display:flex;flex-direction:column;gap:8px}
+  .card{border:1px solid var(--border-dim);border-radius:9px;padding:10px 13px;background:var(--bg2)}
+  .card .row1{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .card .nm{font-weight:600}
+  .card .cwd{color:var(--muted);font-size:11.5px;word-break:break-all}
+  .card .intent{color:var(--fg2);margin-top:5px;font-size:12px}
+  .card .det{color:var(--muted);margin-top:4px;font-size:11.5px}
+  .card .scratch{margin-top:7px;padding-top:6px;border-top:1px solid var(--border-dim);font-size:11.5px}
+  .card .scratch .srow{color:var(--fg2);margin-top:2px}
+
+  .plugins{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+  .empty{color:var(--muted);font-style:italic}
+  .err{color:var(--red);border:1px solid var(--red);border-radius:8px;padding:12px}
+  .footer{color:var(--muted);font-size:11px;border-top:1px solid var(--border-dim);
+    margin-top:30px;padding-top:12px}
+  ::-webkit-scrollbar{height:10px;width:10px}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:6px}
+  ::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+  <div class="welcome">
+    <div class="title"><span class="star">✻</span>cc-observe</div>
+    <div class="sub">local Claude Code observability — projects, agents, jobs &amp; plugins</div>
+    <div class="meta" id="meta">scanning…<span class="cursor"></span></div>
+  </div>
+
+  <div class="bar">
+    <div class="prompt">
+      <span class="chev">&gt;</span>
+      <input id="filter" placeholder="filter projects by path…" autocomplete="off" spellcheck="false">
+    </div>
+    <button id="auto">auto-refresh: off</button>
+    <button id="refresh">↻ refresh</button>
+    <span class="scan" id="scan"></span>
+  </div>
+
+  <div id="app"></div>
+
+  <div class="footer" id="footer"></div>
+
+<script>
+const $ = (s,r=document)=>r.querySelector(s);
+let DATA=null, sortKey='lastActivity', sortDir=-1, filter='', autoTimer=null;
+let openSection='projects';      // accordion: which top-level section is open (first open by default)
+let treeOpen=new Set();          // expanded folder nodes / project subtrees / worktrees (by path)
+let expanded=new Set();          // which rows show their detail panel (by enc/key)
+let sessionsCache={};            // enc -> 'loading' | {sessions,...} (lazy recent sessions)
+const BG='__bgagents__';         // pinned background-agents pseudo-row key
+const PC='__paperclip__';        // pinned paperclip pseudo-row key
+
+const STATE_KEY='cc-observe-state-v1';
+function saveState(){
+  try{ localStorage.setItem(STATE_KEY, JSON.stringify({
+    openSection, sortKey, sortDir, treeOpen:[...treeOpen], expanded:[...expanded]
+  })); }catch(e){}
+}
+function loadState(){
+  try{
+    const s=JSON.parse(localStorage.getItem(STATE_KEY)||'{}');
+    if('openSection' in s) openSection=s.openSection;
+    if(s.sortKey) sortKey=s.sortKey;
+    if(s.sortDir) sortDir=s.sortDir;
+    if(Array.isArray(s.treeOpen)) treeOpen=new Set(s.treeOpen);
+    if(Array.isArray(s.expanded)) expanded=new Set(s.expanded);
+  }catch(e){}
+}
+
+function relTime(sec){
+  if(!sec) return '—';
+  const d = Date.now()/1000 - sec;
+  if(d<60) return Math.round(d)+'s ago';
+  if(d<3600) return Math.round(d/60)+'m ago';
+  if(d<86400) return Math.round(d/3600)+'h ago';
+  if(d<86400*30) return Math.round(d/86400)+'d ago';
+  return Math.round(d/86400/30)+'mo ago';
+}
+function absTime(sec){ return sec? new Date(sec*1000).toLocaleString() : ''; }
+function esc(s){ return (s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+const STATE_COLOR={done:'green',working:'blue',blocked:'yellow',failed:'red',unknown:'dim'};
+
+async function load(force){
+  $('#scan').textContent='scanning…';
+  try{
+    const r = await fetch('/api/data'+(force?'?refresh=1':''));
+    DATA = await r.json();
+    sessionsCache={};   // recompute recent sessions after a rescan
+    render();
+  }catch(e){
+    $('#app').innerHTML = '<div class="err">failed to load data: '+esc(e.message)+'</div>';
+  }
+}
+
+function statStrip(s){
+  const cells=[
+    ['projects', s.mainExistingCount+'<small>/'+s.mainProjectCount+'</small>'],
+    ['worktrees', s.worktreeActive+'<small>/'+s.worktreeTotal+' active</small>'],
+    ['paperclip', (s.paperclipCount||0)+'<small> workspaces</small>'],
+    ['sessions', (s.sessionCount).toLocaleString()],
+    ['agent runs', (s.agentTranscriptCount).toLocaleString()],
+    ['background jobs', s.backgroundJobCount],
+    ['transcripts', s.totalTranscriptHuman+'<small> measured</small>'],
+    ['user plugins', s.userPluginCount],
+    ['CLAUDE.md', s.claudeMdCount],
+    ['memory files', (s.memoryFileCount||0)+'<small> in '+(s.projectsWithMemory||0)+'</small>'],
+  ];
+  return '<div class="stats">'+cells.map(c=>
+    '<div class="stat"><div class="k">'+c[0]+'</div><div class="v">'+c[1]+'</div></div>').join('')+'</div>';
+}
+
+// accordion wrapper: header always shown; body only when this section is open
+function sectionBox(id,title,count,bodyFn){
+  const open = openSection===id;
+  return '<section data-sec="'+id+'">'+
+    '<h2 class="sec'+(open?' open':'')+'"><span class="caret">'+(open?'▾':'▸')+'</span>'+
+      '<span class="chev">&gt;</span>'+title+'<span class="count">'+count+'</span></h2>'+
+    (open? '<div class="sec-body">'+bodyFn()+'</div>' : '')+
+  '</section>';
+}
+
+function jobsBody(d){
+  const jobs=(d.backgroundAgents.jobs||[]).slice();
+  const order={working:0,blocked:1,failed:2,done:3,unknown:4};
+  jobs.sort((a,b)=>(order[a.state]??9)-(order[b.state]??9));
+  const cards = jobs.map(j=>{
+    const col=STATE_COLOR[j.state]||'dim';
+    return '<div class="card"><div class="row1">'+
+        '<span class="badge '+col+'">'+esc(j.state)+'</span>'+
+        '<span class="nm">'+esc(j.name)+'</span><span class="dim">#'+esc(j.id)+'</span></div>'+
+      (j.cwd?'<div class="cwd">'+esc(j.cwd)+'</div>':'')+
+      (j.intent?'<div class="intent">“'+esc(j.intent)+'”</div>':'')+
+      (j.detail?'<div class="det">'+esc(j.detail)+'</div>':'')+
+      ((j.scratch&&j.scratch.length)?'<div class="scratch"><span class="dim">scratch sessions:</span>'+
+        j.scratch.map(s=>'<div class="srow">↳ '+esc((s.realPath.split('/tmp/')[1]?'tmp/'+s.realPath.split('/tmp/')[1]:s.realPath))+
+          ' <span class="dim">· '+s.sessions+' sessions · '+s.agentTranscripts+' agents · '+esc(s.transcriptHuman)+' · '+relTime(s.lastActivity)+'</span></div>').join('')+
+        '</div>':'')+
+    '</div>';
+  }).join('');
+  return '<div class="cards">'+(cards||'<div class="empty">no background jobs</div>')+'</div>';
+}
+
+const COLS=[['','',''],['path','realPath',''],['git','isGit',''],['md','claudeMd',''],['local','claudeLocalMd',''],
+  ['sessions','sessions','r'],['agents','agentTranscripts','r'],['size','transcriptBytes','r'],
+  ['p.agents','projectAgents','r'],['jobs','backgroundJobCount','r'],['wt','worktreeCount','r'],['last active','lastActivity','r']];
+
+function memBadge(p){
+  return p.memoryCount? ' <span class="badge green" title="'+esc(p.memoryHuman)+' of file memory">MEM '+p.memoryCount+'</span>' : '';
+}
+
+function cells(p){
+  const git = p.isGit? '<span class="green">git</span>' : '<span class="tag">·</span>';
+  const md = p.claudeMd? '<span class="badge accent">MD</span>' : '<span class="tag">·</span>';
+  const lmd = p.claudeLocalMd? '<span class="badge yellow">LOCAL</span>' : '<span class="tag">·</span>';
+  return '<td>'+git+'</td><td>'+md+'</td><td>'+lmd+'</td>'+
+    '<td class="r num">'+p.sessions.toLocaleString()+'</td>'+
+    '<td class="r num">'+p.agentTranscripts.toLocaleString()+'</td>'+
+    '<td class="r num">'+esc(p.transcriptHuman||'—')+'</td>'+
+    '<td class="r num">'+(p.projectAgents.length||'<span class="tag">·</span>')+'</td>'+
+    '<td class="r num">'+(p.backgroundJobCount||'<span class="tag">·</span>')+'</td>';
+}
+
+function indent(depth){ return depth>0? '<span class="ind" style="width:'+(depth*18)+'px"></span>' : ''; }
+
+function mainRow(p,kids,label,depth,nodePath,expandable,open){
+  const dot = p.exists? '<span class="dot green">●</span>' : '<span class="dot red">○</span>';
+  const anom = p.deepScanSkipped? ' <span class="badge red" title="too large to deep-scan; top-level counts only">⚠ large</span>':'';
+  const grp = p.synthetic? ' <span class="dim" title="parent has no own sessions">(group)</span>':'';
+  const caret = expandable? '<span class="treecaret" data-path="'+esc(nodePath)+'" title="expand">'+(open?'▾':'▸')+'</span>'
+                          : '<span class="wtspacer"></span>';
+  const wt = kids.length? '<span class="'+(p.activeWorktreeCount?'green':'dim')+'" title="active / total worktrees">'+p.activeWorktreeCount+'/'+kids.length+'</span>'
+                        : '<span class="tag">·</span>';
+  return '<tr class="clk'+(p.exists?'':' missing')+'" data-enc="'+esc(p.enc)+'">'+
+    '<td>'+dot+'</td>'+
+    '<td class="path">'+indent(depth)+caret+'<span class="leaf">'+esc(label)+'</span>'+grp+(p.approxPath?' <span class="dim" title="path approximated">~</span>':'')+anom+memBadge(p)+'</td>'+
+    cells(p)+
+    '<td class="r num">'+wt+'</td>'+
+    '<td class="r dim" title="'+absTime(p.lastActivity)+'">'+relTime(p.lastActivity)+'</td>'+
+  '</tr>'+ (expanded.has(p.enc)? detailRow(p):'');
+}
+
+function childRow(c, label, cls, depth){
+  const dot = c.exists? '<span class="dot green">●</span>' : '<span class="dot red">○</span>';
+  return '<tr class="'+cls+' clk'+(c.exists?'':' missing')+'" data-enc="'+esc(c.enc)+'">'+
+    '<td>'+dot+'</td>'+
+    '<td class="path">'+indent(depth)+'<span class="branch">└─</span>'+esc(label)+
+       (c.exists?'':' <span class="dim">(removed)</span>')+memBadge(c)+'</td>'+
+    cells(c)+
+    '<td class="r"><span class="tag">·</span></td>'+
+    '<td class="r dim" title="'+absTime(c.lastActivity)+'">'+relTime(c.lastActivity)+'</td>'+
+  '</tr>'+ (expanded.has(c.enc)? detailRow(c):'');
+}
+
+function folderRow(label, path, depth, closed, count){
+  return '<tr class="folder" data-fold="'+esc(path)+'">'+
+    '<td></td>'+
+    '<td class="path" colspan="11">'+indent(depth)+
+      '<span class="fcaret">'+(closed?'▸':'▾')+'</span>'+
+      '<span class="fname">'+esc(label)+'/</span> <span class="fcount">('+count+')</span></td>'+
+  '</tr>';
+}
+
+// ---- folder tree from project real paths ----
+function buildTree(mains){
+  const root={seg:'',path:'',dirs:new Map(),proj:null};
+  for(const p of mains){
+    const segs=(p.realPath||'').split('/').filter(Boolean);
+    let node=root, cur='';
+    for(const s of segs){
+      cur+='/'+s;
+      if(!node.dirs.has(s)) node.dirs.set(s,{seg:s,path:cur,dirs:new Map(),proj:null});
+      node=node.dirs.get(s);
+    }
+    node.proj=p;
+  }
+  return root;
+}
+function countProjects(node){
+  let n=node.proj?1:0;
+  for(const c of node.dirs.values()) n+=countProjects(c);
+  return n;
+}
+function sortProjects(a,b){
+  if(!!a.exists !== !!b.exists) return a.exists?-1:1;       // deleted sink to bottom
+  let av=a[sortKey], bv=b[sortKey];
+  if(sortKey==='realPath'){ av=(av||'').toLowerCase(); bv=(bv||'').toLowerCase(); return av<bv?-sortDir:av>bv?sortDir:0; }
+  if(sortKey==='projectAgents'){ av=a.projectAgents.length; bv=b.projectAgents.length; }
+  return ((av||0)-(bv||0))*sortDir;
+}
+function renderTree(node, depth, children, f){
+  const entries=[];
+  for(const c of node.dirs.values()){
+    let label=c.seg, n=c;                                   // fold single-child pure-dir chains
+    while(!n.proj && n.dirs.size===1){ const only=[...n.dirs.values()][0]; label+='/'+only.seg; n=only; }
+    entries.push({label:(depth===0?'/':'')+label, node:n});
+  }
+  const folders=entries.filter(e=>!e.node.proj).sort((a,b)=>a.label.localeCompare(b.label));
+  const projs=entries.filter(e=>e.node.proj).sort((a,b)=>sortProjects(a.node.proj,b.node.proj));
+  let html='';
+  for(const e of folders){
+    const open=treeOpen.has(e.node.path) || !!f;
+    html+=folderRow(e.label, e.node.path, depth, !open, countProjects(e.node));
+    if(open) html+=renderTree(e.node, depth+1, children, f);
+  }
+  for(const e of projs){
+    const p=e.node.proj, kids=children[p.enc]||[];
+    const hasSub=e.node.dirs.size>0;
+    const expandable=hasSub || kids.length>0;
+    const open=treeOpen.has(e.node.path) || !!f;
+    html+=mainRow(p, kids, e.label, depth, e.node.path, expandable, open);
+    if(open){
+      if(kids.length) kids.slice().sort((a,b)=>(b.lastActivity||0)-(a.lastActivity||0)).forEach(c=>html+=childRow(c, c.worktreeName||c.realPath, 'wtrow', depth+1));
+      if(hasSub) html+=renderTree(e.node, depth+1, children, f);   // project that also contains sub-projects
+    }
+  }
+  return html;
+}
+
+function chips(arr){ return arr.length? '<div class="chips">'+arr.map(a=>'<span class="chip">'+esc(a)+'</span>').join('')+'</div>' : '<span class="empty">none</span>'; }
+
+function recentBlock(enc){
+  const r=sessionsCache[enc];
+  if(r===undefined||r==='loading') return '<span class="dim">loading…</span>';
+  if(r.tooLarge) return '<span class="dim">'+r.fileCount.toLocaleString()+' session files — too many to list quickly'+
+     (r.dirMtime?' · folder touched '+relTime(r.dirMtime):'')+'</span>';
+  if(!r.sessions.length) return '<span class="empty">no sessions</span>';
+  return '<div class="rs">'+r.sessions.map(s=>
+    '<div class="row"><span class="ts" title="'+absTime(s.mtime)+'">'+relTime(s.mtime)+'</span>'+
+      '<span class="lbl">'+esc(s.label||s.sessionId)+'</span>'+
+      '<span class="sz">'+esc(s.sizeHuman)+'</span></div>').join('')+'</div>';
+}
+
+function memBlock(p){
+  if(!p.memoryCount) return '<span class="empty">none</span>';
+  const chipsHtml='<div class="chips">'+p.memoryFiles.map(f=>
+    '<span class="chip" title="'+esc(f.sizeHuman)+'">'+esc(f.name)+'</span>').join('')+'</div>';
+  const idx = p.memoryIndex? '<pre class="memidx">'+esc(p.memoryIndex)+'</pre>' : '';
+  return p.memoryCount+' files · '+esc(p.memoryHuman)+chipsHtml+idx;
+}
+
+function detailRow(p){
+  return '<tr class="detail"><td></td><td colspan="11"><div class="kv">'+
+    '<div class="key">memory</div><div>'+memBlock(p)+'</div>'+
+    '<div class="key">recent sessions</div><div>'+recentBlock(p.enc)+'</div>'+
+    '<div class="key">storage</div><div class="dim">~/.claude/projects/'+esc(p.enc)+'</div>'+
+    '<div class="key">real path</div><div class="dim">'+esc(p.realPath)+'</div>'+
+    '<div class="key">on disk</div><div>'+(p.exists?'<span class="green">exists</span>':'<span class="red">missing</span>')+
+       (p.isGit?' · <span class="green">git repo</span>':'')+'</div>'+
+    '<div class="key">project agents</div><div>'+chips(p.projectAgents)+'</div>'+
+    '<div class="key">project skills</div><div>'+chips(p.projectSkills)+'</div>'+
+    '<div class="key">project commands</div><div>'+chips(p.projectCommands)+'</div>'+
+    '<div class="key">project plugins</div><div>'+chips(p.projectPlugins)+'</div>'+
+    '</div></td></tr>';
+}
+
+function pinRow(d){
+  const jobs=d.backgroundAgents.jobs||[];
+  const open=expanded.has(BG);
+  const states={}; jobs.forEach(j=>states[j.state]=(states[j.state]||0)+1);
+  const order=['working','blocked','failed','done','unknown'];
+  const badges=order.filter(s=>states[s]).map(s=>'<span class="'+(STATE_COLOR[s]||'dim')+'">'+states[s]+' '+s+'</span>').join(' · ');
+  let row='<tr class="pin clk" data-enc="'+BG+'">'+
+    '<td><span class="dot accent">⚙</span></td>'+
+    '<td class="path"><span class="wtcaret">'+(open?'▾':'▸')+'</span>'+
+       '<span class="pinflag">agents</span>background-agents <span class="dim">· '+badges+'</span></td>'+
+    '<td></td><td></td><td></td>'+
+    '<td class="r num">'+jobs.length+'</td>'+   // sessions col = job count
+    '<td></td><td></td><td></td>'+
+    '<td class="r num">'+jobs.length+'</td>'+   // jobs col = job count
+    '<td class="r"><span class="tag">·</span></td><td class="r dim">live</td>'+
+  '</tr>';
+  if(open) row+='<tr class="detail"><td></td><td colspan="11">'+jobsBody(d)+'</td></tr>';
+  return row;
+}
+
+function pinRowPaperclip(d){
+  const pcs=(d.projects||[]).filter(p=>p.isPaperclip);
+  if(!pcs.length) return '';
+  const open=expanded.has(PC);
+  const sess=pcs.reduce((a,p)=>a+(p.sessions||0),0);
+  const agents=pcs.reduce((a,p)=>a+(p.agentTranscripts||0),0);
+  let row='<tr class="pin pc clk" data-enc="'+PC+'">'+
+    '<td><span class="dot blue">⊞</span></td>'+
+    '<td class="path"><span class="wtcaret">'+(open?'▾':'▸')+'</span>'+
+       '<span class="pinflag">paperclip</span>paperclip <span class="dim">· '+pcs.length+' workspaces</span></td>'+
+    '<td></td><td></td><td></td>'+
+    '<td class="r num">'+sess.toLocaleString()+'</td>'+
+    '<td class="r num">'+agents.toLocaleString()+'</td>'+
+    '<td></td><td></td><td></td>'+
+    '<td class="r"><span class="tag">·</span></td><td class="r dim">·</td>'+
+  '</tr>';
+  if(open){
+    pcs.slice().sort((a,b)=>(b.lastActivity||0)-(a.lastActivity||0)).forEach(c=>{
+      row+=childRow(c, (c.realPath.split('/.paperclip/')[1]||c.realPath), 'pcrow', 1);
+    });
+  }
+  return row;
+}
+
+function projectsBody(d){
+  const all=d.projects, f=filter.toLowerCase();
+  const children={};
+  all.forEach(p=>{ if(p.isWorktree&&p.parentEnc){ (children[p.parentEnc]=children[p.parentEnc]||[]).push(p); } });
+  let mains=all.filter(p=>!p.isWorktree && !p.isPaperclip && !p.isJobScratch);
+  if(f) mains=mains.filter(p=>(p.realPath||'').toLowerCase().includes(f) ||
+        (children[p.enc]||[]).some(c=>(c.realPath||'').toLowerCase().includes(f)));
+  const head = COLS.map(c=>'<th class="'+c[2]+'" data-k="'+c[1]+'">'+c[0]+(sortKey===c[1]?(sortDir<0?' ▾':' ▴'):'')+'</th>').join('');
+  // pinned pseudo-rows, always first, ignore sort/filter
+  let body = pinRow(d) + pinRowPaperclip(d);
+  body += renderTree(buildTree(mains), 0, children, f);   // folder-structured project tree
+  return '<table><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table>';
+}
+
+function pluginsBody(d){
+  const cards=(d.userPlugins||[]).map(p=>
+    '<div class="card"><div class="row1"><span class="nm accent">'+esc(p.name)+'</span>'+
+      '<span class="dim">v'+esc(p.version)+'</span><span class="badge blue">'+esc(p.scope)+'</span></div>'+
+      '<div class="cwd">@'+esc(p.marketplace)+'</div>'+
+      '<div class="det">'+p.agents.length+' agents · '+p.skills.length+' skills · '+p.commands.length+' commands</div>'+
+    '</div>').join('');
+  return '<div class="plugins">'+(cards||'<div class="empty">none</div>')+'</div>';
+}
+
+function agentsBody(d){
+  return (d.userAgents&&d.userAgents.length)? chips(d.userAgents) :
+    '<span class="empty">no user-level agents in ~/.claude/agents — agents are provided by the plugins section above</span>';
+}
+
+function render(){
+  const d=DATA, s=d.summary;
+  $('#meta').innerHTML='home '+esc(d.home)+'  ·  '+s.mainProjectCount+' projects · '+s.worktreeTotal+' worktrees · scanned '+
+    new Date(d.generatedAt*1000).toLocaleTimeString()+'<span class="cursor"></span>';
+  $('#scan').textContent='scan '+(d.scanMillis||0)+'ms';
+  $('#app').innerHTML =
+    statStrip(s)+
+    sectionBox('projects','projects',(d.backgroundAgents.jobs||[]).length+' agents · '+(s.paperclipCount||0)+' paperclip · '+s.mainProjectCount+' main · '+s.worktreeTotal+' worktrees',()=>projectsBody(d))+
+    sectionBox('plugins','plugins',(d.userPlugins||[]).length+' user scope',()=>pluginsBody(d))+
+    sectionBox('agents','agents',(d.userAgents||[]).length+' user scope',()=>agentsBody(d));
+  $('#footer').innerHTML='background-agents is pinned first in projects · ▸ toggles worktrees · '+
+    'click a row for details + recent sessions · click a header to sort · source: '+esc(d.claudeDir);
+
+  // accordion: open one section, close the rest
+  $('#app').querySelectorAll('h2.sec').forEach(h=>h.addEventListener('click',()=>{
+    const id=h.parentElement.dataset.sec;
+    openSection = (openSection===id)? null : id;
+    render();
+  }));
+
+  if(openSection==='projects'){
+    $('#app').querySelectorAll('.treecaret').forEach(c=>c.addEventListener('click',e=>{
+      e.stopPropagation(); const k=c.dataset.path; treeOpen.has(k)?treeOpen.delete(k):treeOpen.add(k); render();
+    }));
+    $('#app').querySelectorAll('tr.clk').forEach(tr=>tr.addEventListener('click',()=>{
+      const k=tr.dataset.enc; expanded.has(k)?expanded.delete(k):expanded.add(k); render();
+    }));
+    $('#app').querySelectorAll('tr.folder').forEach(tr=>tr.addEventListener('click',()=>{
+      const k=tr.dataset.fold; treeOpen.has(k)?treeOpen.delete(k):treeOpen.add(k); render();
+    }));
+    $('#app').querySelectorAll('th[data-k]').forEach(th=>{ if(!th.dataset.k) return;
+      th.addEventListener('click',()=>{ const k=th.dataset.k;
+        if(sortKey===k) sortDir*=-1; else {sortKey=k; sortDir=(k==='realPath')?1:-1;} render(); });
+    });
+    // lazily load recent sessions for any expanded real project
+    expanded.forEach(enc=>{
+      if(enc===BG || enc===PC || sessionsCache[enc]!==undefined) return;
+      sessionsCache[enc]='loading';
+      fetch('/api/sessions?enc='+encodeURIComponent(enc))
+        .then(r=>r.json()).then(j=>{sessionsCache[enc]=j; render();})
+        .catch(()=>{sessionsCache[enc]={tooLarge:false,fileCount:0,sessions:[]}; render();});
+    });
+  }
+  saveState();
+}
+
+$('#refresh').addEventListener('click',()=>load(true));
+$('#filter').addEventListener('input',e=>{filter=e.target.value; if(filter) openSection='projects'; if(DATA) render();});
+$('#auto').addEventListener('click',function(){
+  if(autoTimer){clearInterval(autoTimer);autoTimer=null;this.textContent='auto-refresh: off';this.classList.remove('on');}
+  else{autoTimer=setInterval(()=>load(true),15000);this.textContent='auto-refresh: 15s';this.classList.add('on');}
+});
+loadState();
+load(false);
+</script>
+</body>
+</html>
