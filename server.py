@@ -13,6 +13,7 @@ Endpoints:
 """
 
 import argparse
+import datetime
 import json
 import os
 import threading
@@ -24,6 +25,109 @@ import collect
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 INDEX = os.path.join(HERE, "index.html")
+HOME = os.path.expanduser("~")
+INDEX_PATH = os.path.join(HOME, ".claude", "cc-observe-index.json")
+
+def _week_key(ts_str):
+    try:
+        dt = datetime.datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
+        return dt.strftime("%G-W%V")
+    except Exception:
+        return "unknown"
+
+
+def _compute_usage():
+    try:
+        with open(INDEX_PATH) as f:
+            idx = json.load(f)
+    except FileNotFoundError:
+        return {"indexExists": False}
+    except Exception as e:
+        return {"indexExists": False, "error": str(e)}
+
+    age = time.time() - idx.get("generatedAt", 0)
+    skill_usages = idx.get("skillUsages", [])
+    model_usages = idx.get("modelUsages", [])
+
+    # skill stats
+    skill_counts = {}
+    skill_by_week = {}
+    skill_by_project = {}
+    for u in skill_usages:
+        s = u.get("skill", "")
+        skill_counts[s] = skill_counts.get(s, 0) + 1
+        wk = _week_key(u.get("ts", ""))
+        skill_by_week.setdefault(wk, {})
+        skill_by_week[wk][s] = skill_by_week[wk].get(s, 0) + 1
+        proj = u.get("project", "")
+        skill_by_project.setdefault(proj, {})
+        skill_by_project[proj][s] = skill_by_project[proj].get(s, 0) + 1
+
+    top = max(skill_counts, key=skill_counts.get) if skill_counts else None
+    by_skill = sorted(
+        [{"skill": k, "count": v} for k, v in skill_counts.items()],
+        key=lambda x: -x["count"],
+    )
+    by_week_list = sorted(
+        [{"week": k, "bySkill": v} for k, v in skill_by_week.items()],
+        key=lambda x: x["week"],
+    )
+    by_proj_list = sorted(
+        [{"project": k, "bySkill": v} for k, v in skill_by_project.items()],
+        key=lambda x: -sum(x["bySkill"].values()),
+    )[:20]
+    recent_skills = sorted(skill_usages, key=lambda u: u.get("ts", ""), reverse=True)[:50]
+
+    # model stats
+    model_counts = {}
+    model_by_week = {}
+    model_by_project = {}
+    for u in model_usages:
+        m = u.get("model", "")
+        model_counts[m] = model_counts.get(m, 0) + 1
+        wk = _week_key(u.get("ts", ""))
+        model_by_week.setdefault(wk, {})
+        model_by_week[wk][m] = model_by_week[wk].get(m, 0) + 1
+        proj = u.get("project", "")
+        model_by_project.setdefault(proj, {})
+        model_by_project[proj][m] = model_by_project[proj].get(m, 0) + 1
+
+    by_model = sorted(
+        [{"model": k, "count": v} for k, v in model_counts.items()],
+        key=lambda x: -x["count"],
+    )
+    model_by_week_list = sorted(
+        [{"week": k, "byModel": v} for k, v in model_by_week.items()],
+        key=lambda x: x["week"],
+    )
+    model_by_proj_list = [
+        {"project": k, "byModel": v, "total": sum(v.values())}
+        for k, v in model_by_project.items()
+    ]
+    model_by_proj_list.sort(key=lambda x: -x["total"])
+    model_by_proj_list = model_by_proj_list[:20]
+
+    return {
+        "indexExists": True,
+        "indexAge": age,
+        "indexGeneratedAt": idx.get("generatedAt"),
+        "skillStats": {
+            "total": len(skill_usages),
+            "unique": len(skill_counts),
+            "topSkill": top,
+            "bySkill": by_skill,
+            "byWeek": by_week_list,
+            "byProject": by_proj_list,
+            "recent": recent_skills,
+        },
+        "modelStats": {
+            "total": len(model_usages),
+            "byModel": by_model,
+            "byWeek": model_by_week_list,
+            "byProject": model_by_proj_list,
+        },
+    }
+
 
 # brief in-memory cache so rapid loads don't trigger repeated full scans
 _CACHE = {"data": None, "at": 0.0}
@@ -83,6 +187,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(400, json.dumps({"error": "bad enc"}), "application/json")
                 return
             self._send(200, json.dumps(collect.recent_sessions(enc, n)), "application/json")
+            return
+        if path == "/api/usage":
+            self._send(200, json.dumps(_compute_usage()), "application/json")
             return
         self._send(404, "not found", "text/plain")
 
