@@ -181,7 +181,7 @@ def write_index(output_path, index_data):
     try:
         tmp_path = output_path + ".tmp"
         with open(tmp_path, "w", encoding="utf-8") as fh:
-            json.dump(index_data, fh, ensure_ascii=False, indent=2)
+            json.dump(index_data, fh, ensure_ascii=False, separators=(',', ':'))
         os.replace(tmp_path, output_path)
     except OSError as exc:
         print(f"ERROR: cannot write output file {output_path}: {exc}", file=sys.stderr)

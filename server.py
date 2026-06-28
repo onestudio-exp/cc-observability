@@ -14,6 +14,7 @@ Endpoints:
 
 import argparse
 import datetime
+import heapq
 import json
 import os
 import threading
@@ -69,14 +70,14 @@ def _compute_usage():
         key=lambda x: -x["count"],
     )
     by_week_list = sorted(
-        [{"week": k, "bySkill": v} for k, v in skill_by_week.items()],
+        [{"week": k, "bySkill": v, "count": sum(v.values())} for k, v in skill_by_week.items()],
         key=lambda x: x["week"],
     )
     by_proj_list = sorted(
         [{"project": k, "bySkill": v} for k, v in skill_by_project.items()],
         key=lambda x: -sum(x["bySkill"].values()),
     )[:20]
-    recent_skills = sorted(skill_usages, key=lambda u: u.get("ts", ""), reverse=True)[:50]
+    recent_skills = heapq.nlargest(50, skill_usages, key=lambda u: u.get("ts", ""))
 
     # model stats
     model_counts = {}
@@ -97,7 +98,15 @@ def _compute_usage():
         key=lambda x: -x["count"],
     )
     model_by_week_list = sorted(
-        [{"week": k, "byModel": v} for k, v in model_by_week.items()],
+        [
+            {
+                "week": k,
+                "byModel": v,
+                "count": sum(v.values()),
+                "topModel": max(v, key=v.get) if v else None,
+            }
+            for k, v in model_by_week.items()
+        ],
         key=lambda x: x["week"],
     )
     model_by_proj_list = [
@@ -122,6 +131,8 @@ def _compute_usage():
         },
         "modelStats": {
             "total": len(model_usages),
+            "unique": len(model_counts),
+            "topModel": max(model_counts, key=model_counts.get) if model_counts else None,
             "byModel": by_model,
             "byWeek": model_by_week_list,
             "byProject": model_by_proj_list,
@@ -131,8 +142,20 @@ def _compute_usage():
 
 # brief in-memory cache so rapid loads don't trigger repeated full scans
 _CACHE = {"data": None, "at": 0.0}
+_USAGE_CACHE = {"data": None, "at": 0.0}
 _CACHE_TTL = 5.0
 _LOCK = threading.Lock()
+_USAGE_LOCK = threading.Lock()
+
+
+def _get_usage(force=False):
+    now = time.time()
+    with _USAGE_LOCK:
+        fresh = _USAGE_CACHE["data"] is not None and (now - _USAGE_CACHE["at"]) < _CACHE_TTL
+        if force or not fresh:
+            _USAGE_CACHE["data"] = _compute_usage()
+            _USAGE_CACHE["at"] = time.time()
+        return _USAGE_CACHE["data"]
 
 
 def _get_data(force=False):
@@ -189,7 +212,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, json.dumps(collect.recent_sessions(enc, n)), "application/json")
             return
         if path == "/api/usage":
-            self._send(200, json.dumps(_compute_usage()), "application/json")
+            force = "refresh=1" in self.path
+            self._send(200, json.dumps(_get_usage(force=force)), "application/json")
             return
         self._send(404, "not found", "text/plain")
 

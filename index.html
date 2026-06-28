@@ -547,9 +547,9 @@ function buildRecentTable(recent, filterVal){
   for(const inv of items){
     const parts=(inv.project||'').split('-');
     const projShort=parts.length>2?parts.slice(-2).join('/'):(inv.project||'—');
-    const preview=(inv.prompt||'');
+    const preview=(inv.promptPreview||'');
     const previewShort=preview.length>60?preview.slice(0,60)+'…':preview;
-    html+='<tr><td class="dim">'+relTime(inv.ts)+'</td>'+
+    html+='<tr><td class="dim">'+relTime(inv.ts?new Date(inv.ts).getTime()/1000:null)+'</td>'+
       '<td class="accent">'+esc(inv.skill)+'</td>'+
       '<td class="dim">'+esc(projShort)+'</td>'+
       '<td class="dim">'+esc(previewShort)+'</td></tr>';
@@ -562,10 +562,10 @@ function skillsBody(){
   if(!USAGE||!USAGE.indexExists) return noIndexMsg();
   const ss=USAGE.skillStats||{};
   const skills=ss.bySkill||[];
-  const weekly=ss.weekly||[];
+  const weekly=ss.byWeek||[];
   const recent=(ss.recent||[]).slice(0,50);
   const topSkill=ss.topSkill||'—';
-  const indexAge=USAGE.indexedAt?relTime(USAGE.indexedAt):(USAGE.indexAge||'—');
+  const indexAge=USAGE.indexGeneratedAt?relTime(USAGE.indexGeneratedAt):(USAGE.indexAge||'—');
 
   // Stat strip
   let html='<div class="stats">'+
@@ -581,7 +581,7 @@ function skillsBody(){
   html+='<table><thead><tr><th>skill</th><th class="r">calls</th><th>usage</th></tr></thead><tbody>';
   for(const sk of top15){
     const pct=Math.max(2,Math.round((sk.count/maxCount)*100));
-    html+='<tr><td class="accent">'+esc(sk.name)+'</td><td class="r num">'+sk.count+'</td>'+
+    html+='<tr><td class="accent">'+esc(sk.skill)+'</td><td class="r num">'+sk.count+'</td>'+
       '<td><div class="bar-fill" style="width:'+pct+'%"></div></td></tr>';
   }
   html+='</tbody></table>';
@@ -611,7 +611,7 @@ function modelsBody(){
   if(!USAGE||!USAGE.indexExists) return noIndexMsg();
   const ms=USAGE.modelStats||{};
   const models=ms.byModel||[];
-  const weekly=ms.weekly||[];
+  const weekly=ms.byWeek||[];
   const byProject=ms.byProject||[];
   const total=ms.total||0;
   const topModel=ms.topModel||'—';
@@ -638,8 +638,8 @@ function modelsBody(){
   for(const m of models){
     const pct=total>0?((m.count/total)*100).toFixed(1):'0';
     const barPct=Math.max(2,Math.round((m.count/maxM)*100));
-    const col=modelColor(m.name);
-    html+='<tr><td style="color:'+col+'">'+esc(m.name)+'</td>'+
+    const col=modelColor(m.model);
+    html+='<tr><td style="color:'+col+'">'+esc(m.model)+'</td>'+
       '<td class="r num">'+m.count.toLocaleString()+'</td>'+
       '<td class="r num">'+pct+'%</td>'+
       '<td><div class="bar-fill" style="width:'+barPct+'%;background:'+col+'"></div></td></tr>';
@@ -668,10 +668,12 @@ function modelsBody(){
     for(const pp of top10){
       const parts=(pp.project||'').split('-');
       const projShort=parts.length>2?parts.slice(-2).join('/'):(pp.project||'—');
-      const col=modelColor(pp.topModel||'');
+      const byM=pp.byModel||{};
+      const topM=Object.keys(byM).length?Object.keys(byM).reduce((a,b)=>byM[a]>=byM[b]?a:b):'—';
+      const col=modelColor(topM);
       html+='<tr><td class="dim">'+esc(projShort)+'</td>'+
-        '<td class="r num">'+pp.sessions+'</td>'+
-        '<td style="color:'+col+'">'+esc(pp.topModel||'—')+'</td></tr>';
+        '<td class="r num">'+pp.total+'</td>'+
+        '<td style="color:'+col+'">'+esc(topM)+'</td></tr>';
     }
     html+='</tbody></table>';
   }
