@@ -262,11 +262,8 @@ Examples:
             continue
 
         # File changed or new — scan it
-        if not args.quiet:
-            print(
-                f"Scanning {project_name}/{session_name}... {idx}/{total} files",
-                flush=True,
-            )
+        if not args.quiet and (idx == 1 or idx % 500 == 0 or idx == total):
+            print(f"Scanning... {idx}/{total} files ({scanned_count} changed)", flush=True)
 
         skills, models = scan_file(fpath, project_name, session_name)
         all_skill_usages.extend(skills)
