@@ -116,9 +116,13 @@
 
   /* folder tree */
   tr.folder{cursor:pointer}
-  tr.folder:hover td{background:var(--bg2)}
-  tr.folder .fname{color:var(--fg)}
-  tr.folder .fcaret{color:var(--accent);display:inline-block;width:14px}
+  tr.folder td{background:#1d1a17}
+  tr.folder:hover td{background:var(--bg3)}
+  tr.folder .fname{color:var(--fg);font-weight:600}
+  tr.folder .fcaret{color:var(--accent);display:inline-block;width:17px;height:17px;line-height:15px;
+    text-align:center;font-size:11px;border:1px solid var(--border);border-radius:5px;
+    background:var(--bg2);margin-right:3px;vertical-align:1px}
+  tr.folder:hover .fcaret{border-color:var(--accent-dim)}
   tr.folder .fcount{color:var(--muted)}
   .ind{display:inline-block}
   td.path .leaf{color:var(--fg)}
@@ -132,8 +136,27 @@
   .memidx{margin:6px 0 0;padding:8px 10px;background:#15130f;border:1px solid var(--border-dim);
     border-radius:6px;color:var(--fg2);font-size:11px;white-space:pre-wrap;max-height:170px;overflow:auto}
 
-  /* detail panel for expanded project row */
-  tr.detail td{background:#161410;border-bottom:1px solid var(--border)}
+  /* structural tree caret (expands folders / worktrees / sub-projects) */
+  .treecaret{cursor:pointer;color:var(--accent);display:inline-block;width:17px;height:17px;
+    line-height:15px;text-align:center;font-size:11px;border:1px solid var(--border);
+    border-radius:5px;background:var(--bg3);margin-right:3px;vertical-align:1px}
+  .treecaret:hover{background:var(--bg4);border-color:var(--accent-dim)}
+
+  /* details indicator (opens the info panel for this row) */
+  .dcaret{color:var(--muted);font-size:12px;margin-left:8px;display:inline-block;transition:color .1s}
+  tr.clk:hover .dcaret{color:var(--fg2)}
+  tr.clk.dopen .dcaret{color:var(--accent)}
+  /* row whose details panel is open — highlight so the panel's owner is obvious */
+  tr.clk.dopen>td{background:#241f1b;box-shadow:inset 0 -1px 0 var(--accent-dim)}
+  tr.clk.dopen>td:first-child{box-shadow:inset 3px 0 0 var(--accent),inset 0 -1px 0 var(--accent-dim)}
+
+  /* detail panel for expanded project row — a clearly bounded card, not a tree row */
+  tr.detail td{background:#141210;border-bottom:1px solid var(--border);padding:0 9px 8px}
+  .detailpanel{border:1px solid var(--border);border-left:3px solid var(--accent);
+    border-radius:8px;background:#191512;padding:10px 14px;margin:2px 0 4px}
+  .dphead{color:var(--accent);font-size:10px;text-transform:uppercase;letter-spacing:.7px;
+    margin:0 0 9px;display:flex;align-items:center;gap:8px}
+  .dphead .dppath{color:var(--muted);text-transform:none;letter-spacing:0;font-size:11px}
   .kv{display:grid;grid-template-columns:120px 1fr;gap:4px 14px;font-size:12px}
   .kv .key{color:var(--muted)}
   .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
@@ -157,8 +180,52 @@
   .footer{color:var(--muted);font-size:11px;border-top:1px solid var(--border-dim);
     margin-top:30px;padding-top:12px}
 
+  /* account usage / rate-limit tracker */
+  .limits{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:24px}
+  .lim{border:1px solid var(--border-dim);border-radius:9px;padding:12px 14px;background:var(--bg2)}
+  .lim .top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .lim .lbl{color:var(--fg2);font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+  .lim .pct{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+  .lim .track{height:8px;border-radius:5px;background:var(--bg4);margin:9px 0 7px;overflow:hidden}
+  .lim .fill{height:100%;border-radius:5px;min-width:2px;transition:width .4s ease}
+  .lim .reset{color:var(--muted);font-size:11px}
+  .limbar-head{display:flex;align-items:center;gap:10px;margin:2px 0 8px}
+  .limbar-head .t{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.6px}
+  .lim-err{border:1px solid var(--border-dim);border-radius:8px;padding:12px 14px;background:var(--bg2);
+    color:var(--fg2);font-size:12px;margin-bottom:24px}
+  .lim-err code{color:var(--accent)}
+
   /* usage index sections */
   .bar-fill{display:inline-block;height:8px;background:var(--accent);border-radius:3px;min-width:2px}
+
+  /* range toggle (segmented control) */
+  .rangetoggle{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+  .rangetoggle button{border:0;border-radius:0;background:var(--bg2);padding:6px 13px;font-size:11.5px;color:var(--fg2)}
+  .rangetoggle button+button{border-left:1px solid var(--border)}
+  .rangetoggle button.on{background:var(--bg4);color:var(--accent)}
+  .rangetoggle button:hover{background:var(--bg3)}
+
+  /* usage caption + per-row sparklines */
+  .mchart-cap{color:var(--muted);font-size:11px;margin:2px 0 10px}
+  .mchart-cap b{color:var(--fg2);font-weight:600}
+  .sparkhead{width:180px}
+  .sparkcell{width:180px;padding-top:3px;padding-bottom:3px}
+  svg.spark{display:block;width:170px;height:26px}
+  .sw{width:9px;height:9px;border-radius:2px;display:inline-block}
+
+  /* expandable usage rows + per-project drill-down */
+  tr.urow{cursor:pointer}
+  tr.urow:hover>td{background:var(--bg2)}
+  tr.urow.uopen>td{background:#241f1b}
+  .ucaret{color:var(--muted);display:inline-block;width:14px;font-size:10px;vertical-align:1px}
+  tr.urow.uopen .ucaret{color:var(--accent)}
+  tr.drill>td{background:#141210;padding:2px 9px 10px;border-bottom:1px solid var(--border)}
+  .drillhead{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px;margin:6px 0 3px 26px}
+  .drilltbl{width:calc(100% - 26px);margin-left:26px;font-size:12px}
+  .drilltbl td{border-bottom:1px solid var(--border-dim);padding:4px 8px;vertical-align:middle}
+  .drilltbl tr:last-child td{border-bottom:0}
+  .dl-name{color:var(--fg2);word-break:break-all}
+  .dl-more{color:var(--muted);font-size:11px;margin:4px 0 2px 26px}
   .week-row{display:flex;align-items:center;gap:8px;margin:3px 0}
   .week-label{color:var(--muted);width:80px;font-size:11px;flex-shrink:0}
   .week-bar{height:10px;background:var(--accent);border-radius:3px;min-width:2px}
@@ -186,6 +253,10 @@
       <span class="chev">&gt;</span>
       <input id="filter" placeholder="filter projects by path…" autocomplete="off" spellcheck="false">
     </div>
+    <div class="rangetoggle" id="rangetoggle" title="date range for usage sections (skills, models)">
+      <button data-range="week">current usage week</button>
+      <button data-range="30d">last 30 days</button>
+    </div>
     <button id="auto">auto-refresh: off</button>
     <button id="refresh">↻ refresh</button>
     <span class="scan" id="scan"></span>
@@ -197,8 +268,11 @@
 
 <script>
 const $ = (s,r=document)=>r.querySelector(s);
-let DATA=null, sortKey='lastActivity', sortDir=-1, filter='', autoTimer=null;
+let DATA=null, sortKey='__cost', sortDir=-1, filter='', autoTimer=null;
 let USAGE=null;
+let LIMITS=null;
+let dateRange='week';    // page-level date scope for usage sections: 'week' (current usage week) | '30d'
+let usageExpanded=new Set();   // expanded model/skill rows for per-project drill-down (keys like 'model:opus-4-8')
 let openSection='projects';      // accordion: which top-level section is open (first open by default)
 let treeOpen=new Set();          // expanded folder nodes / project subtrees / worktrees (by path)
 let expanded=new Set();          // which rows show their detail panel (by enc/key)
@@ -209,15 +283,19 @@ const PC='__paperclip__';        // pinned paperclip pseudo-row key
 const STATE_KEY='cc-observe-state-v1';
 function saveState(){
   try{ localStorage.setItem(STATE_KEY, JSON.stringify({
-    openSection, sortKey, sortDir, treeOpen:[...treeOpen], expanded:[...expanded]
+    openSection, sortKey, sortDir, dateRange, treeOpen:[...treeOpen], expanded:[...expanded]
   })); }catch(e){}
 }
 function loadState(){
   try{
     const s=JSON.parse(localStorage.getItem(STATE_KEY)||'{}');
     if('openSection' in s) openSection=s.openSection;
-    if(s.sortKey) sortKey=s.sortKey;
+    // honor a saved sort, but migrate the old 'lastActivity' / removed keys to the new cost default
+    const VALIDSORT=new Set(['realPath','isGit','claudeMd','__resp','__tokens','__cost','worktreeCount','lastActivity']);
+    if(s.sortKey && s.sortKey!=='lastActivity' && VALIDSORT.has(s.sortKey)) sortKey=s.sortKey;
     if(s.sortDir) sortDir=s.sortDir;
+    if(s.dateRange) dateRange=s.dateRange;
+    else if(s.modelRange) dateRange=s.modelRange;   // migrate old key
     if(Array.isArray(s.treeOpen)) treeOpen=new Set(s.treeOpen);
     if(Array.isArray(s.expanded)) expanded=new Set(s.expanded);
   }catch(e){}
@@ -257,19 +335,95 @@ async function loadUsage(){
   if(DATA) render();
 }
 
+async function loadLimits(force){
+  try{
+    const r = await fetch('/api/limits'+(force?'?refresh=1':''));
+    LIMITS = await r.json();
+  }catch(e){ LIMITS = {ok:false, error:e.message}; }
+  if(DATA) render();
+}
+
+// countdown like "2h 14m" / "3d 4h" until an ISO timestamp
+function resetsIn(iso){
+  if(!iso) return '';
+  const ms = new Date(iso).getTime() - Date.now();
+  if(isNaN(ms)) return '';
+  if(ms<=0) return 'resetting…';
+  const m=Math.floor(ms/60000), h=Math.floor(m/60), d=Math.floor(h/24);
+  if(d>0) return 'resets in '+d+'d '+(h%24)+'h';
+  if(h>0) return 'resets in '+h+'h '+(m%60)+'m';
+  return 'resets in '+m+'m';
+}
+
+// map a percent (0-100) + optional severity to a bar color
+function limColor(pct, sev){
+  if(sev && sev!=='normal'){
+    if(/(exceed|critical|high)/i.test(sev)) return 'var(--red)';
+    if(/(warn|elevated|medium)/i.test(sev)) return 'var(--yellow)';
+  }
+  if(pct>=90) return 'var(--red)';
+  if(pct>=70) return 'var(--yellow)';
+  return 'var(--accent)';
+}
+
+function limCard(label, pct, sev, resetsAt){
+  pct = Math.max(0, Math.round(pct||0));
+  const col = limColor(pct, sev);
+  const w = Math.max(2, Math.min(100, pct));
+  const rin = resetsIn(resetsAt);
+  return '<div class="lim">'+
+    '<div class="top"><span class="lbl">'+esc(label)+'</span>'+
+      '<span class="pct" style="color:'+col+'">'+pct+'<small style="font-size:12px;color:var(--muted)">%</small></span></div>'+
+    '<div class="track"><div class="fill" style="width:'+w+'%;background:'+col+'"></div></div>'+
+    '<div class="reset">'+(rin?esc(rin):'&nbsp;')+
+      (resetsAt?' <span class="dim" title="'+esc(new Date(resetsAt).toLocaleString())+'">·</span>':'')+'</div>'+
+  '</div>';
+}
+
+function limitsPanel(){
+  if(!LIMITS) return '<div class="lim-err">loading account usage…</div>';
+  if(!LIMITS.ok){
+    return '<div class="lim-err">account usage unavailable — '+esc(LIMITS.error||'unknown')+
+      '. <span class="dim">Needs a Claude Code login token with the <code>user:profile</code> scope in the macOS Keychain.</span></div>';
+  }
+  const cards=[];
+  const five=LIMITS.fiveHour, seven=LIMITS.sevenDay;
+  // headline: 5-hour session + 7-day weekly (from the clean top-level fields)
+  if(five) cards.push(limCard('Session · 5-hour', five.utilization, null, five.resetsAt));
+  if(seven) cards.push(limCard('Weekly · all models', seven.utilization, null, seven.resetsAt));
+  // any model-scoped weekly caps that are in use
+  for(const l of (LIMITS.limits||[])){
+    if(l.kind==='weekly_scoped' && (l.percent||0)>0){
+      const nm=l.model?('Weekly · '+l.model):'Weekly · scoped';
+      cards.push(limCard(nm, l.percent, l.severity, l.resetsAt));
+    }
+  }
+  if(!cards.length) return '<div class="lim-err">no active usage limits reported</div>';
+  const age = LIMITS.fetchedAt? relTime(LIMITS.fetchedAt) : '';
+  return '<div class="limbar-head"><span class="t">account usage</span>'+
+      (age?'<span class="dim" style="font-size:11px">updated '+esc(age)+'</span>':'')+'</div>'+
+    '<div class="limits">'+cards.join('')+'</div>';
+}
+
 function statStrip(s){
   const cells=[
     ['projects', s.mainExistingCount+'<small>/'+s.mainProjectCount+'</small>'],
     ['worktrees', s.worktreeActive+'<small>/'+s.worktreeTotal+' active</small>'],
     ['paperclip', (s.paperclipCount||0)+'<small> workspaces</small>'],
-    ['sessions', (s.sessionCount).toLocaleString()],
+    ['sessions', (s.sessionCount).toLocaleString()],];
+  const wt=windowCostTotals();
+  if(wt&&wt.cost){
+    const rlabel = dateRange==='30d'?'30d':'this week';
+    cells.push(['cost · '+rlabel, '<span class="green">'+fmtCost(wt.cost)+'</span><small> · '+fmtTokens(wt.tokens)+' tok</small>']);
+  }
+  cells.push(
     ['agent runs', (s.agentTranscriptCount).toLocaleString()],
     ['background jobs', s.backgroundJobCount],
     ['transcripts', s.totalTranscriptHuman+'<small> measured</small>'],
     ['user plugins', s.userPluginCount],
     ['CLAUDE.md', s.claudeMdCount],
     ['memory files', (s.memoryFileCount||0)+'<small> in '+(s.projectsWithMemory||0)+'</small>'],
-  ];
+  );
   return '<div class="stats">'+cells.map(c=>
     '<div class="stat"><div class="k">'+c[0]+'</div><div class="v">'+c[1]+'</div></div>').join('')+'</div>';
 }
@@ -305,120 +459,113 @@ function jobsBody(d){
   return '<div class="cards">'+(cards||'<div class="empty">no background jobs</div>')+'</div>';
 }
 
-const COLS=[['','',''],['path','realPath',''],['git','isGit',''],['md','claudeMd',''],['local','claudeLocalMd',''],
-  ['sessions','sessions','r'],['agents','agentTranscripts','r'],['size','transcriptBytes','r'],
-  ['p.agents','projectAgents','r'],['jobs','backgroundJobCount','r'],['wt','worktreeCount','r'],['last active','lastActivity','r']];
+// 9 columns. Every data column (responses / tokens / cost) is scoped to the
+// selected date window, so a row can't show big activity next to $0 cost.
+// Cost is the default sort (weak vs strong models priced per M tokens).
+const COLS=[['','',''],['path','realPath',''],['git','isGit',''],['md','claudeMd',''],
+  ['responses','__resp','r'],['tokens','__tokens','r'],['cost','__cost','r'],
+  ['wt','worktreeCount','r'],['last active','lastActivity','r']];
 
 function memBadge(p){
   return p.memoryCount? ' <span class="badge green" title="'+esc(p.memoryHuman)+' of file memory">MEM '+p.memoryCount+'</span>' : '';
 }
 
+// cost/token data for a project, SCOPED to the selected date window (from the
+// priced per-project-per-model-per-day index). WINDOW_DAYS is rebuilt each render.
+let WINDOW_DAYS=null;
+function projCost(enc){
+  const pm=USAGE&&USAGE.costByProjectModelDay&&USAGE.costByProjectModelDay[enc];
+  if(!pm||!WINDOW_DAYS) return null;
+  let cost=0, tokens=0; const byModel={};
+  for(const m in pm){
+    const days=pm[m];
+    for(const d in days){
+      if(!WINDOW_DAYS.has(d)) continue;
+      const e=days[d];
+      cost+=e.c; tokens+=e.t;
+      const b=byModel[m]||(byModel[m]={cost:0,tokens:0});
+      b.cost+=e.c; b.tokens+=e.t;
+    }
+  }
+  return (cost||tokens)? {cost, tokens, byModel} : null;
+}
+// total cost/tokens across all projects in the selected window
+function windowCostTotals(){
+  const pd=USAGE&&USAGE.costByProjectModelDay; if(!pd||!WINDOW_DAYS) return null;
+  let cost=0, tokens=0;
+  for(const enc in pd){ const w=projCost(enc); if(w){ cost+=w.cost; tokens+=w.tokens; } }
+  return {cost, tokens};
+}
+// model responses (main + sub-agent) for a project within the selected window
+function projResp(enc){
+  const pm=USAGE&&USAGE.modelStats&&USAGE.modelStats.byProjectDay&&USAGE.modelStats.byProjectDay[enc];
+  if(!pm||!WINDOW_DAYS) return 0;
+  let n=0;
+  for(const m in pm){ const days=pm[m]; for(const d in days){ if(WINDOW_DAYS.has(d)) n+=days[d]; } }
+  return n;
+}
+function fmtTokens(n){ if(!n) return '0'; if(n>=1e9) return (n/1e9).toFixed(2)+'B'; if(n>=1e6) return (n/1e6).toFixed(1)+'M'; if(n>=1e3) return Math.round(n/1e3)+'k'; return ''+n; }
+function fmtCost(c){ if(!c) return '$0'; if(c<0.5) return '<$1'; return '$'+Math.round(c).toLocaleString(); }
+function homePath(rp){ rp=rp||''; const h=(DATA&&DATA.home)||''; return h&&rp.indexOf(h)===0? '~'+rp.slice(h.length) : rp; }
+
 function cells(p){
   const git = p.isGit? '<span class="green">git</span>' : '<span class="tag">·</span>';
   const md = p.claudeMd? '<span class="badge accent">MD</span>' : '<span class="tag">·</span>';
-  const lmd = p.claudeLocalMd? '<span class="badge yellow">LOCAL</span>' : '<span class="tag">·</span>';
-  return '<td>'+git+'</td><td>'+md+'</td><td>'+lmd+'</td>'+
-    '<td class="r num">'+p.sessions.toLocaleString()+'</td>'+
-    '<td class="r num">'+p.agentTranscripts.toLocaleString()+'</td>'+
-    '<td class="r num">'+esc(p.transcriptHuman||'—')+'</td>'+
-    '<td class="r num">'+(p.projectAgents.length||'<span class="tag">·</span>')+'</td>'+
-    '<td class="r num">'+(p.backgroundJobCount||'<span class="tag">·</span>')+'</td>';
+  const c = projCost(p.enc), resp = projResp(p.enc);
+  const rc = resp? resp.toLocaleString() : '<span class="tag">·</span>';
+  const tok = c&&c.tokens? fmtTokens(c.tokens) : '<span class="tag">·</span>';
+  const cost = c&&c.cost? '<span class="green" title="'+esc(fmtTokens(c.tokens)+' tokens')+'">'+fmtCost(c.cost)+'</span>' : '<span class="tag">·</span>';
+  return '<td>'+git+'</td><td>'+md+'</td>'+
+    '<td class="r num">'+rc+'</td>'+
+    '<td class="r num">'+tok+'</td>'+
+    '<td class="r num">'+cost+'</td>';
 }
 
-function indent(depth){ return depth>0? '<span class="ind" style="width:'+(depth*18)+'px"></span>' : ''; }
-
-function mainRow(p,kids,label,depth,nodePath,expandable,open){
+// flat project row. Worktrees expand under the row via the tree caret (keyed by enc).
+function mainRow(p, kids, open){
   const dot = p.exists? '<span class="dot green">●</span>' : '<span class="dot red">○</span>';
   const anom = p.deepScanSkipped? ' <span class="badge red" title="too large to deep-scan; top-level counts only">⚠ large</span>':'';
   const grp = p.synthetic? ' <span class="dim" title="parent has no own sessions">(group)</span>':'';
-  const caret = expandable? '<span class="treecaret" data-path="'+esc(nodePath)+'" title="expand">'+(open?'▾':'▸')+'</span>'
-                          : '<span class="wtspacer"></span>';
-  const wt = kids.length? '<span class="'+(p.activeWorktreeCount?'green':'dim')+'" title="active / total worktrees">'+p.activeWorktreeCount+'/'+kids.length+'</span>'
-                        : '<span class="tag">·</span>';
-  return '<tr class="clk'+(p.exists?'':' missing')+'" data-enc="'+esc(p.enc)+'">'+
+  const active = p.activeWorktreeCount||0;
+  const removed = Math.max(0, kids.length - active);
+  const caret = kids.length? '<span class="treecaret" data-path="'+esc(p.enc)+'" title="'+kids.length+' worktree'+(kids.length===1?'':'s')+(removed?' · '+removed+' removed':'')+'">'+(open?'▾':'▸')+'</span>'
+                           : '<span class="wtspacer"></span>';
+  // count only live worktrees (on disk); removed ones still show when the row is expanded
+  const wt = active? '<span class="green" title="worktrees on disk">'+active+'</span>' : '<span class="tag">·</span>';
+  const dopen = expanded.has(p.enc);
+  const dcaret = '<span class="dcaret" title="'+(dopen?'hide':'show')+' details">ⓘ</span>';
+  return '<tr class="clk'+(dopen?' dopen':'')+(p.exists?'':' missing')+'" data-enc="'+esc(p.enc)+'">'+
     '<td>'+dot+'</td>'+
-    '<td class="path">'+indent(depth)+caret+'<span class="leaf">'+esc(label)+'</span>'+grp+(p.approxPath?' <span class="dim" title="path approximated">~</span>':'')+anom+memBadge(p)+'</td>'+
+    '<td class="path">'+caret+'<span class="leaf">'+esc(homePath(p.realPath))+'</span>'+grp+(p.approxPath?' <span class="dim" title="path approximated">~</span>':'')+anom+memBadge(p)+dcaret+'</td>'+
     cells(p)+
     '<td class="r num">'+wt+'</td>'+
     '<td class="r dim" title="'+absTime(p.lastActivity)+'">'+relTime(p.lastActivity)+'</td>'+
-  '</tr>'+ (expanded.has(p.enc)? detailRow(p):'');
+  '</tr>'+ (dopen? detailRow(p):'');
 }
 
-function childRow(c, label, cls, depth){
+function childRow(c, label, cls){
   const dot = c.exists? '<span class="dot green">●</span>' : '<span class="dot red">○</span>';
-  return '<tr class="'+cls+' clk'+(c.exists?'':' missing')+'" data-enc="'+esc(c.enc)+'">'+
+  const dopen = expanded.has(c.enc);
+  const dcaret = '<span class="dcaret" title="'+(dopen?'hide':'show')+' details">ⓘ</span>';
+  return '<tr class="'+cls+' clk'+(dopen?' dopen':'')+(c.exists?'':' missing')+'" data-enc="'+esc(c.enc)+'">'+
     '<td>'+dot+'</td>'+
-    '<td class="path">'+indent(depth)+'<span class="branch">└─</span>'+esc(label)+
-       (c.exists?'':' <span class="dim">(removed)</span>')+memBadge(c)+'</td>'+
+    '<td class="path"><span class="wtspacer"></span><span class="branch">└─</span>'+esc(label)+
+       (c.exists?'':' <span class="dim">(removed)</span>')+memBadge(c)+dcaret+'</td>'+
     cells(c)+
     '<td class="r"><span class="tag">·</span></td>'+
     '<td class="r dim" title="'+absTime(c.lastActivity)+'">'+relTime(c.lastActivity)+'</td>'+
-  '</tr>'+ (expanded.has(c.enc)? detailRow(c):'');
+  '</tr>'+ (dopen? detailRow(c):'');
 }
 
-function folderRow(label, path, depth, closed, count){
-  return '<tr class="folder" data-fold="'+esc(path)+'">'+
-    '<td></td>'+
-    '<td class="path" colspan="11">'+indent(depth)+
-      '<span class="fcaret">'+(closed?'▸':'▾')+'</span>'+
-      '<span class="fname">'+esc(label)+'/</span> <span class="fcount">('+count+')</span></td>'+
-  '</tr>';
-}
-
-// ---- folder tree from project real paths ----
-function buildTree(mains){
-  const root={seg:'',path:'',dirs:new Map(),proj:null};
-  for(const p of mains){
-    const segs=(p.realPath||'').split('/').filter(Boolean);
-    let node=root, cur='';
-    for(const s of segs){
-      cur+='/'+s;
-      if(!node.dirs.has(s)) node.dirs.set(s,{seg:s,path:cur,dirs:new Map(),proj:null});
-      node=node.dirs.get(s);
-    }
-    node.proj=p;
-  }
-  return root;
-}
-function countProjects(node){
-  let n=node.proj?1:0;
-  for(const c of node.dirs.values()) n+=countProjects(c);
-  return n;
-}
 function sortProjects(a,b){
   if(!!a.exists !== !!b.exists) return a.exists?-1:1;       // deleted sink to bottom
-  let av=a[sortKey], bv=b[sortKey];
-  if(sortKey==='realPath'){ av=(av||'').toLowerCase(); bv=(bv||'').toLowerCase(); return av<bv?-sortDir:av>bv?sortDir:0; }
-  if(sortKey==='projectAgents'){ av=a.projectAgents.length; bv=b.projectAgents.length; }
+  if(sortKey==='realPath'){ const av=(a.realPath||'').toLowerCase(), bv=(b.realPath||'').toLowerCase(); return av<bv?-sortDir:av>bv?sortDir:0; }
+  let av, bv;
+  if(sortKey==='__cost'){ av=(projCost(a.enc)||{}).cost||0; bv=(projCost(b.enc)||{}).cost||0; }
+  else if(sortKey==='__tokens'){ av=(projCost(a.enc)||{}).tokens||0; bv=(projCost(b.enc)||{}).tokens||0; }
+  else if(sortKey==='__resp'){ av=projResp(a.enc); bv=projResp(b.enc); }
+  else { av=a[sortKey]; bv=b[sortKey]; }
   return ((av||0)-(bv||0))*sortDir;
-}
-function renderTree(node, depth, children, f){
-  const entries=[];
-  for(const c of node.dirs.values()){
-    let label=c.seg, n=c;                                   // fold single-child pure-dir chains
-    while(!n.proj && n.dirs.size===1){ const only=[...n.dirs.values()][0]; label+='/'+only.seg; n=only; }
-    entries.push({label:(depth===0?'/':'')+label, node:n});
-  }
-  const folders=entries.filter(e=>!e.node.proj).sort((a,b)=>a.label.localeCompare(b.label));
-  const projs=entries.filter(e=>e.node.proj).sort((a,b)=>sortProjects(a.node.proj,b.node.proj));
-  let html='';
-  for(const e of folders){
-    const open=treeOpen.has(e.node.path) || !!f;
-    html+=folderRow(e.label, e.node.path, depth, !open, countProjects(e.node));
-    if(open) html+=renderTree(e.node, depth+1, children, f);
-  }
-  for(const e of projs){
-    const p=e.node.proj, kids=children[p.enc]||[];
-    const hasSub=e.node.dirs.size>0;
-    const expandable=hasSub || kids.length>0;
-    const open=treeOpen.has(e.node.path) || !!f;
-    html+=mainRow(p, kids, e.label, depth, e.node.path, expandable, open);
-    if(open){
-      if(kids.length) kids.slice().sort((a,b)=>(b.lastActivity||0)-(a.lastActivity||0)).forEach(c=>html+=childRow(c, c.worktreeName||c.realPath, 'wtrow', depth+1));
-      if(hasSub) html+=renderTree(e.node, depth+1, children, f);   // project that also contains sub-projects
-    }
-  }
-  return html;
 }
 
 function chips(arr){ return arr.length? '<div class="chips">'+arr.map(a=>'<span class="chip">'+esc(a)+'</span>').join('')+'</div>' : '<span class="empty">none</span>'; }
@@ -443,19 +590,38 @@ function memBlock(p){
   return p.memoryCount+' files · '+esc(p.memoryHuman)+chipsHtml+idx;
 }
 
+function costBlock(enc){
+  const c=projCost(enc);
+  if(!c||!c.cost) return '<span class="empty">no priced usage</span>';
+  const rows=Object.keys(c.byModel).map(m=>({m,cost:c.byModel[m].cost,tokens:c.byModel[m].tokens})).sort((a,b)=>b.cost-a.cost);
+  return '<b class="green">'+fmtCost(c.cost)+'</b> <span class="dim">· '+fmtTokens(c.tokens)+' tokens</span>'+
+    '<table class="drilltbl"><tbody>'+rows.map(r=>
+      '<tr><td style="width:12px"><span class="sw" style="background:'+modelColor(r.m)+'"></span></td>'+
+      '<td class="dl-name" style="color:'+modelColor(r.m)+'">'+esc(r.m)+'</td>'+
+      '<td class="r num green">'+fmtCost(r.cost)+'</td>'+
+      '<td class="r num dim">'+fmtTokens(r.tokens)+'</td></tr>').join('')+'</tbody></table>';
+}
+
 function detailRow(p){
-  return '<tr class="detail"><td></td><td colspan="11"><div class="kv">'+
+  const leaf=(p.realPath||'').split('/').filter(Boolean).pop()||p.realPath||'';
+  return '<tr class="detail"><td colspan="9" style="padding-left:20px">'+
+    '<div class="detailpanel">'+
+    '<div class="dphead">details <span class="dppath">'+esc(leaf)+'</span></div>'+
+    '<div class="kv">'+
+    '<div class="key">cost</div><div>'+costBlock(p.enc)+'</div>'+
     '<div class="key">memory</div><div>'+memBlock(p)+'</div>'+
     '<div class="key">recent sessions</div><div>'+recentBlock(p.enc)+'</div>'+
     '<div class="key">storage</div><div class="dim">~/.claude/projects/'+esc(p.enc)+'</div>'+
     '<div class="key">real path</div><div class="dim">'+esc(p.realPath)+'</div>'+
     '<div class="key">on disk</div><div>'+(p.exists?'<span class="green">exists</span>':'<span class="red">missing</span>')+
        (p.isGit?' · <span class="green">git repo</span>':'')+'</div>'+
+    '<div class="key">models used</div><div>'+projUsageBlock(p.enc, USAGE&&USAGE.modelStats&&USAGE.modelStats.byProjectDay, modelColor, 'responses')+'</div>'+
+    '<div class="key">skills used</div><div>'+projUsageBlock(p.enc, USAGE&&USAGE.skillStats&&USAGE.skillStats.byProjectDay, skillColor, 'skill calls')+'</div>'+
     '<div class="key">project agents</div><div>'+chips(p.projectAgents)+'</div>'+
     '<div class="key">project skills</div><div>'+chips(p.projectSkills)+'</div>'+
     '<div class="key">project commands</div><div>'+chips(p.projectCommands)+'</div>'+
     '<div class="key">project plugins</div><div>'+chips(p.projectPlugins)+'</div>'+
-    '</div></td></tr>';
+    '</div></div></td></tr>';
 }
 
 function pinRow(d){
@@ -468,13 +634,14 @@ function pinRow(d){
     '<td><span class="dot accent">⚙</span></td>'+
     '<td class="path"><span class="wtcaret">'+(open?'▾':'▸')+'</span>'+
        '<span class="pinflag">agents</span>background-agents <span class="dim">· '+badges+'</span></td>'+
-    '<td></td><td></td><td></td>'+
-    '<td class="r num">'+jobs.length+'</td>'+   // sessions col = job count
-    '<td></td><td></td><td></td>'+
-    '<td class="r num">'+jobs.length+'</td>'+   // jobs col = job count
-    '<td class="r"><span class="tag">·</span></td><td class="r dim">live</td>'+
+    '<td></td><td></td>'+
+    '<td class="r num">'+jobs.length+'</td>'+   // responses col = job count
+    '<td class="r"><span class="tag">·</span></td>'+
+    '<td class="r"><span class="tag">·</span></td>'+
+    '<td class="r"><span class="tag">·</span></td>'+
+    '<td class="r dim">live</td>'+
   '</tr>';
-  if(open) row+='<tr class="detail"><td></td><td colspan="11">'+jobsBody(d)+'</td></tr>';
+  if(open) row+='<tr class="detail"><td colspan="9">'+jobsBody(d)+'</td></tr>';
   return row;
 }
 
@@ -488,15 +655,16 @@ function pinRowPaperclip(d){
     '<td><span class="dot blue">⊞</span></td>'+
     '<td class="path"><span class="wtcaret">'+(open?'▾':'▸')+'</span>'+
        '<span class="pinflag">paperclip</span>paperclip <span class="dim">· '+pcs.length+' workspaces</span></td>'+
-    '<td></td><td></td><td></td>'+
-    '<td class="r num">'+sess.toLocaleString()+'</td>'+
-    '<td class="r num">'+agents.toLocaleString()+'</td>'+
-    '<td></td><td></td><td></td>'+
-    '<td class="r"><span class="tag">·</span></td><td class="r dim">·</td>'+
+    '<td></td><td></td>'+
+    '<td class="r"><span class="tag">·</span></td>'+
+    '<td class="r"><span class="tag">·</span></td>'+
+    '<td class="r"><span class="tag">·</span></td>'+
+    '<td class="r"><span class="tag">·</span></td>'+
+    '<td class="r dim">·</td>'+
   '</tr>';
   if(open){
     pcs.slice().sort((a,b)=>(b.lastActivity||0)-(a.lastActivity||0)).forEach(c=>{
-      row+=childRow(c, (c.realPath.split('/.paperclip/')[1]||c.realPath), 'pcrow', 1);
+      row+=childRow(c, (c.realPath.split('/.paperclip/')[1]||c.realPath), 'pcrow');
     });
   }
   return row;
@@ -509,10 +677,17 @@ function projectsBody(d){
   let mains=all.filter(p=>!p.isWorktree && !p.isPaperclip && !p.isJobScratch);
   if(f) mains=mains.filter(p=>(p.realPath||'').toLowerCase().includes(f) ||
         (children[p.enc]||[]).some(c=>(c.realPath||'').toLowerCase().includes(f)));
+  mains.sort(sortProjects);   // flat list; default sort = cost desc
   const head = COLS.map(c=>'<th class="'+c[2]+'" data-k="'+c[1]+'">'+c[0]+(sortKey===c[1]?(sortDir<0?' ▾':' ▴'):'')+'</th>').join('');
   // pinned pseudo-rows, always first, ignore sort/filter
   let body = pinRow(d) + pinRowPaperclip(d);
-  body += renderTree(buildTree(mains), 0, children, f);   // folder-structured project tree
+  for(const p of mains){
+    const kids=children[p.enc]||[];
+    const open=treeOpen.has(p.enc) || !!f;
+    body += mainRow(p, kids, open);
+    if(open && kids.length) kids.slice().sort((a,b)=>(b.lastActivity||0)-(a.lastActivity||0))
+      .forEach(c=>body+=childRow(c, homePath(c.realPath), 'wtrow'));
+  }
   return '<table><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table>';
 }
 
@@ -561,128 +736,207 @@ function buildRecentTable(recent, filterVal){
 function skillsBody(){
   if(!USAGE||!USAGE.indexExists) return noIndexMsg();
   const ss=USAGE.skillStats||{};
-  const skills=ss.bySkill||[];
-  const weekly=ss.byWeek||[];
+  // scoped chart + breakdown (per-day totals; many skills → single-series bars)
+  let html=usageSection(ss.byDay, ss.byProjectDay, 'bySkill', skillColor, {unit:'skill calls', colName:'skill', dim:'skill', limit:15});
+  // recent invocations (latest overall, with client-side filter)
   const recent=(ss.recent||[]).slice(0,50);
-  const topSkill=ss.topSkill||'—';
-  const indexAge=USAGE.indexGeneratedAt?relTime(USAGE.indexGeneratedAt):(USAGE.indexAge||'—');
-
-  // Stat strip
-  let html='<div class="stats">'+
-    '<div class="stat"><div class="k">total skill calls</div><div class="v">'+(ss.total||0).toLocaleString()+'</div></div>'+
-    '<div class="stat"><div class="k">unique skills</div><div class="v">'+(ss.unique||0)+'</div></div>'+
-    '<div class="stat"><div class="k">top skill</div><div class="v" style="font-size:12px">'+esc(topSkill.length>22?topSkill.slice(0,22)+'…':topSkill)+'</div></div>'+
-    '<div class="stat"><div class="k">index age</div><div class="v" style="font-size:15px">'+esc(indexAge)+'</div></div>'+
-  '</div>';
-
-  // Top skills table (top 15)
-  const top15=skills.slice(0,15);
-  const maxCount=top15.length?top15[0].count:1;
-  html+='<table><thead><tr><th>skill</th><th class="r">calls</th><th>usage</th></tr></thead><tbody>';
-  for(const sk of top15){
-    const pct=Math.max(2,Math.round((sk.count/maxCount)*100));
-    html+='<tr><td class="accent">'+esc(sk.skill)+'</td><td class="r num">'+sk.count+'</td>'+
-      '<td><div class="bar-fill" style="width:'+pct+'%"></div></td></tr>';
-  }
-  html+='</tbody></table>';
-
-  // Weekly chart (last 16 weeks)
-  if(weekly.length){
-    const slice=weekly.slice(-16);
-    const maxW=Math.max(...slice.map(w=>w.count),1);
-    html+='<div class="sec-sub-head">weekly (last 16 weeks)</div>';
-    for(const w of slice){
-      const pct=Math.max(2,Math.round((w.count/maxW)*90)+5);
-      html+='<div class="week-row"><span class="week-label">'+esc(w.week)+'</span>'+
-        '<div class="week-bar" style="width:'+pct+'%"></div>'+
-        '<span class="week-count">'+w.count+'</span></div>';
-    }
-  }
-
-  // Recent invocations with filter
-  html+='<div class="prompt" style="margin:10px 0"><span class="chev">&gt;</span>'+
+  html+='<div class="sec-sub-head">recent invocations</div>'+
+    '<div class="prompt" style="margin:6px 0"><span class="chev">&gt;</span>'+
     '<input id="skill-filter" placeholder="filter by skill or project…"></div>'+
     '<div id="skill-recent-list">'+buildRecentTable(recent,'')+'</div>';
+  return html;
+}
 
+const _MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const _DOW=['Su','Mo','Tu','We','Th','Fr','Sa'];
+function _dayStr(ms){ const d=new Date(ms);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function _parseDay(s){ const p=s.split('-').map(Number); return new Date(p[0],p[1]-1,p[2]); }
+function _fmtDay(s){ const d=_parseDay(s); return _MON[d.getMonth()]+' '+d.getDate(); }
+
+// the page-level date scope as a [startMs, endMs] window
+function dateWindow(){
+  const now=Date.now();
+  if(dateRange==='30d') return {startMs:now-29*86400000, endMs:now, label:'last 30 days', aligned:true};
+  // current usage week: aligned to the account's 7-day reset when we know it
+  let end=now, aligned=false;
+  if(LIMITS&&LIMITS.ok&&LIMITS.sevenDay&&LIMITS.sevenDay.resetsAt){
+    const r=new Date(LIMITS.sevenDay.resetsAt).getTime();
+    if(!isNaN(r)){ end=r; aligned=true; }
+  }
+  return {startMs:end-7*86400000, endMs:end, label:'current usage week', aligned};
+}
+function _daySlots(startMs,endMs){
+  const slots=[]; let d=new Date(startMs); d.setHours(0,0,0,0);
+  const end=new Date(endMs); end.setHours(0,0,0,0);
+  let guard=0;
+  while(d.getTime()<=end.getTime() && guard++<400){ slots.push(_dayStr(d.getTime())); d.setDate(d.getDate()+1); }
+  return slots;
+}
+function modelColor(name){
+  const n=(name||'').toLowerCase();
+  if(n.includes('opus')) return 'var(--accent)';
+  if(n.includes('sonnet')) return 'var(--blue)';
+  if(n.includes('haiku')) return 'var(--green)';
+  if(n.includes('fable')) return 'var(--yellow)';
+  return 'var(--fg2)';
+}
+// stable-ish color per skill name from the theme palette
+const _SKILL_PALETTE=['var(--accent)','var(--blue)','var(--green)','var(--yellow)','var(--fg2)'];
+function skillColor(name){
+  let h=0; const s=name||'';
+  for(let i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))>>>0;
+  return _SKILL_PALETTE[h%_SKILL_PALETTE.length];
+}
+
+// Tiny inline SVG line chart (sparkline) for one row's daily values.
+// Each sparkline is normalised to its own max so the shape/trend is visible.
+function sparkline(vals, color){
+  const w=170, h=26, pad=3, n=vals.length;
+  if(!n) return '';
+  const max=Math.max(...vals, 1);
+  const dx = n>1 ? (w-2*pad)/(n-1) : 0;
+  const xy = vals.map((v,i)=>{
+    const x=pad + i*dx;
+    const y=h-pad - (v/max)*(h-2*pad);
+    return [x, y];
+  });
+  const line = xy.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+  // area under the line (faint fill) for readability
+  const area = pad+','+(h-pad)+' '+line+' '+(pad+(n-1)*dx).toFixed(1)+','+(h-pad);
+  const last = xy[n-1];
+  return '<svg class="spark" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'+
+    '<polygon points="'+area+'" fill="'+color+'" fill-opacity="0.12"/>'+
+    '<polyline points="'+line+'" fill="none" stroke="'+color+'" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>'+
+    '<circle cx="'+last[0].toFixed(1)+'" cy="'+last[1].toFixed(1)+'" r="1.9" fill="'+color+'"/>'+
+  '</svg>';
+}
+
+// {day:count} → daily array aligned to slots, plus the window total.
+function _series(dayMap, slots){
+  const arr=slots.map(d=>(dayMap&&dayMap[d])||0);
+  return {arr, total:arr.reduce((a,b)=>a+b,0)};
+}
+// short human label for a project's enc (prefer real path from DATA, else decode enc)
+function projLabel(enc){
+  if(DATA&&DATA.projects){
+    const p=DATA.projects.find(x=>x.enc===enc);
+    if(p&&p.realPath){ const segs=p.realPath.split('/').filter(Boolean); return segs.slice(-2).join('/')||enc; }
+  }
+  const parts=(enc||'').split('-');
+  return parts.length>2?parts.slice(-2).join('/'):(enc||'—');
+}
+// A compact breakdown table (label · count · % · sparkline), sorted desc.
+// entries: [{label, total, arr, color}]. Used for both drill-downs and project details.
+function breakdownTable(entries, unit, limit){
+  limit=limit||12;
+  entries=entries.filter(e=>e.total>0).sort((a,b)=>b.total-a.total);
+  if(!entries.length) return '<div class="empty">no '+unit+' in this range</div>';
+  const grand=entries.reduce((a,e)=>a+e.total,0);
+  const shown=entries.slice(0, limit);
+  let h='<table class="drilltbl"><tbody>';
+  for(const e of shown){
+    const pct=grand>0?Math.round((e.total/grand)*100):0;
+    h+='<tr><td style="width:12px"><span class="sw" style="background:'+e.color+'"></span></td>'+
+      '<td class="dl-name">'+esc(e.label)+'</td>'+
+      '<td class="r num">'+e.total.toLocaleString()+'</td>'+
+      '<td class="r num dim" style="width:44px">'+pct+'%</td>'+
+      '<td class="sparkcell">'+sparkline(e.arr, e.color)+'</td></tr>';
+  }
+  h+='</tbody></table>';
+  if(entries.length>limit) h+='<div class="dl-more">+'+(entries.length-limit)+' more</div>';
+  return h;
+}
+
+// Per-project drill-down for one model/skill: which projects used it, over the window.
+function itemByProject(item, byProjectDay, colorFn, slots){
+  const entries=[];
+  for(const proj in (byProjectDay||{})){
+    const m=byProjectDay[proj];
+    if(m && m[item]){
+      const s=_series(m[item], slots);
+      if(s.total>0) entries.push({label:projLabel(proj), total:s.total, arr:s.arr, color:colorFn(item)});
+    }
+  }
+  return breakdownTable(entries, 'projects');
+}
+
+// Caption + a breakdown table where every row has its own sparkline, and each
+// row expands to a per-project drill-down (models/skills used per project).
+function usageSection(byDayArr, byProjectDay, keyName, colorFn, opts){
+  opts=opts||{};
+  const unit=opts.unit||'events', colName=opts.colName||'item', dim=opts.dim||colName, limit=opts.limit||15;
+  if(!byDayArr||!byDayArr.length)
+    return '<div class="empty">no data in the index yet — run <code>python3 index.py</code></div>';
+  const w=dateWindow();
+  // days in the window, capped at today (no misleading trailing zeros)
+  const slots=_daySlots(w.startMs, Math.min(w.endMs, Date.now()));
+  const byDay={}; byDayArr.forEach(x=>byDay[x.day]=x[keyName]||{});
+  // per-item window total + per-item daily series (index-aligned to slots)
+  const winItem={}, series={};
+  slots.forEach((day,i)=>{
+    const bm=byDay[day]||{};
+    for(const k in bm){
+      winItem[k]=(winItem[k]||0)+bm[k];
+      if(!series[k]) series[k]=new Array(slots.length).fill(0);
+      series[k][i]=bm[k];
+    }
+  });
+  const itemsDesc=Object.keys(winItem).sort((a,b)=>winItem[b]-winItem[a]);
+  const winTotal=itemsDesc.reduce((a,k)=>a+winItem[k],0);
+  const span=slots.length? _fmtDay(slots[0])+' – '+_fmtDay(slots[slots.length-1]) : '—';
+  const note=(dateRange==='week'&&!w.aligned)?' <span class="dim">(account reset unknown — rolling 7 days)</span>':'';
+  const top=itemsDesc[0]||'—';
+  let html='<div class="mchart-cap"><b>'+winTotal.toLocaleString()+'</b> '+unit+' · '+esc(span)+
+    (top!=='—'?' · top <span style="color:'+colorFn(top)+'">'+esc(top)+'</span>':'')+
+    ' · <span class="dim">click a row to split by project</span>'+note+'</div>';
+
+  const list=itemsDesc.slice(0, limit);
+  html+='<table><thead><tr><th></th><th>'+colName+'</th><th class="r">'+unit+'</th><th class="r">%</th>'+
+    '<th class="sparkhead">trend · '+esc(span)+'</th></tr></thead><tbody>';
+  for(const it of list){
+    const cnt=winItem[it], pct=winTotal>0?((cnt/winTotal)*100).toFixed(1):'0';
+    const col=colorFn(it);
+    const peak=Math.max(...series[it]);
+    const uk=dim+':'+it, open=usageExpanded.has(uk);
+    const sparkTitle=it+' — peak '+peak+'/day over '+slots.length+' days';
+    html+='<tr class="urow'+(open?' uopen':'')+'" data-uk="'+esc(uk)+'"><td><span class="sw" style="background:'+col+'"></span></td>'+
+      '<td style="color:'+col+'"><span class="ucaret">'+(open?'▾':'▸')+'</span>'+esc(it)+'</td>'+
+      '<td class="r num">'+cnt.toLocaleString()+'</td>'+
+      '<td class="r num">'+pct+'%</td>'+
+      '<td class="sparkcell" title="'+esc(sparkTitle)+'">'+sparkline(series[it], col)+'</td></tr>';
+    if(open){
+      html+='<tr class="drill"><td colspan="5"><div class="drillhead">'+esc(it)+' · by project</div>'+
+        itemByProject(it, byProjectDay, colorFn, slots)+'</td></tr>';
+    }
+  }
+  if(!list.length) html+='<tr><td colspan="5" class="empty">no '+unit+' in this range</td></tr>';
+  html+='</tbody></table>';
+  if(itemsDesc.length>limit) html+='<div class="dim" style="font-size:11px;margin-top:4px">+'+(itemsDesc.length-limit)+' more '+colName+'s in this range</div>';
   return html;
 }
 
 function modelsBody(){
   if(!USAGE||!USAGE.indexExists) return noIndexMsg();
   const ms=USAGE.modelStats||{};
-  const models=ms.byModel||[];
-  const weekly=ms.byWeek||[];
-  const byProject=ms.byProject||[];
-  const total=ms.total||0;
-  const topModel=ms.topModel||'—';
+  return usageSection(ms.byDay, ms.byProjectDay, 'byModel', modelColor, {unit:'responses', colName:'model', dim:'model', limit:15});
+}
 
-  function modelColor(name){
-    const n=(name||'').toLowerCase();
-    if(n.includes('opus')) return 'var(--accent)';
-    if(n.includes('sonnet')) return 'var(--blue)';
-    if(n.includes('haiku')) return 'var(--green)';
-    if(n.includes('fable')) return 'var(--yellow)';
-    return 'var(--fg2)';
-  }
-
-  // Stat strip
-  let html='<div class="stats">'+
-    '<div class="stat"><div class="k">total responses</div><div class="v">'+total.toLocaleString()+'</div></div>'+
-    '<div class="stat"><div class="k">model count</div><div class="v">'+(ms.unique||0)+'</div></div>'+
-    '<div class="stat"><div class="k">top model</div><div class="v" style="font-size:12px;color:'+modelColor(topModel)+'">'+esc(topModel.length>22?topModel.slice(0,22)+'…':topModel)+'</div></div>'+
-  '</div>';
-
-  // By model table
-  const maxM=models.length?models[0].count:1;
-  html+='<table><thead><tr><th>model</th><th class="r">count</th><th class="r">%</th><th>usage</th></tr></thead><tbody>';
-  for(const m of models){
-    const pct=total>0?((m.count/total)*100).toFixed(1):'0';
-    const barPct=Math.max(2,Math.round((m.count/maxM)*100));
-    const col=modelColor(m.model);
-    html+='<tr><td style="color:'+col+'">'+esc(m.model)+'</td>'+
-      '<td class="r num">'+m.count.toLocaleString()+'</td>'+
-      '<td class="r num">'+pct+'%</td>'+
-      '<td><div class="bar-fill" style="width:'+barPct+'%;background:'+col+'"></div></td></tr>';
-  }
-  html+='</tbody></table>';
-
-  // Weekly chart (last 16 weeks)
-  if(weekly.length){
-    const slice=weekly.slice(-16);
-    const maxW=Math.max(...slice.map(w=>w.count),1);
-    html+='<div class="sec-sub-head">weekly (last 16 weeks)</div>';
-    for(const w of slice){
-      const pct=Math.max(2,Math.round((w.count/maxW)*90)+5);
-      const col=modelColor(w.topModel||'');
-      html+='<div class="week-row"><span class="week-label">'+esc(w.week)+'</span>'+
-        '<div class="week-bar" style="width:'+pct+'%;background:'+col+'"></div>'+
-        '<span class="week-count">'+w.count+'</span></div>';
-    }
-  }
-
-  // Per-project top 10
-  const top10=byProject.slice(0,10);
-  if(top10.length){
-    html+='<div class="sec-sub-head">top projects</div>';
-    html+='<table><thead><tr><th>project</th><th class="r">sessions</th><th>top model</th></tr></thead><tbody>';
-    for(const pp of top10){
-      const parts=(pp.project||'').split('-');
-      const projShort=parts.length>2?parts.slice(-2).join('/'):(pp.project||'—');
-      const byM=pp.byModel||{};
-      const topM=Object.keys(byM).length?Object.keys(byM).reduce((a,b)=>byM[a]>=byM[b]?a:b):'—';
-      const col=modelColor(topM);
-      html+='<tr><td class="dim">'+esc(projShort)+'</td>'+
-        '<td class="r num">'+pp.total+'</td>'+
-        '<td style="color:'+col+'">'+esc(topM)+'</td></tr>';
-    }
-    html+='</tbody></table>';
-  }
-
-  return html;
+// One project's models-used or skills-used breakdown (for the project detail panel).
+function projUsageBlock(enc, byProjectDay, colorFn, unit){
+  if(!USAGE||!USAGE.indexExists) return '<span class="dim">usage index not loaded</span>';
+  if(!byProjectDay || !byProjectDay[enc]) return '<span class="empty">none in this range</span>';
+  const w=dateWindow();
+  const slots=_daySlots(w.startMs, Math.min(w.endMs, Date.now()));
+  const m=byProjectDay[enc];
+  const entries=Object.keys(m).map(it=>{ const s=_series(m[it], slots); return {label:it, total:s.total, arr:s.arr, color:colorFn(it)}; });
+  return breakdownTable(entries, unit, 20);
 }
 
 function render(){
   const d=DATA, s=d.summary;
+  // day set for the selected date window — project cost/tokens are summed over it
+  { const w=dateWindow(); WINDOW_DAYS=new Set(_daySlots(w.startMs, Math.min(w.endMs, Date.now()))); }
   $('#meta').innerHTML='home '+esc(d.home)+'  ·  '+s.mainProjectCount+' projects · '+s.worktreeTotal+' worktrees · scanned '+
     new Date(d.generatedAt*1000).toLocaleTimeString()+'<span class="cursor"></span>';
   $('#scan').textContent='scan '+(d.scanMillis||0)+'ms';
@@ -695,6 +949,7 @@ function render(){
 
   $('#app').innerHTML =
     statStrip(s)+
+    limitsPanel()+
     sectionBox('projects','projects',(d.backgroundAgents.jobs||[]).length+' agents · '+(s.paperclipCount||0)+' paperclip · '+s.mainProjectCount+' main · '+s.worktreeTotal+' worktrees',()=>projectsBody(d))+
     sectionBox('plugins','plugins',(d.userPlugins||[]).length+' user scope',()=>pluginsBody(d))+
     sectionBox('agents','agents',(d.userAgents||[]).length+' user scope',()=>agentsBody(d))+
@@ -717,9 +972,6 @@ function render(){
     $('#app').querySelectorAll('tr.clk').forEach(tr=>tr.addEventListener('click',()=>{
       const k=tr.dataset.enc; expanded.has(k)?expanded.delete(k):expanded.add(k); render();
     }));
-    $('#app').querySelectorAll('tr.folder').forEach(tr=>tr.addEventListener('click',()=>{
-      const k=tr.dataset.fold; treeOpen.has(k)?treeOpen.delete(k):treeOpen.add(k); render();
-    }));
     $('#app').querySelectorAll('th[data-k]').forEach(th=>{ if(!th.dataset.k) return;
       th.addEventListener('click',()=>{ const k=th.dataset.k;
         if(sortKey===k) sortDir*=-1; else {sortKey=k; sortDir=(k==='realPath')?1:-1;} render(); });
@@ -732,6 +984,12 @@ function render(){
         .then(r=>r.json()).then(j=>{sessionsCache[enc]=j; render();})
         .catch(()=>{sessionsCache[enc]={tooLarge:false,fileCount:0,sessions:[]}; render();});
     });
+  }
+  // usage sections: click a model/skill row to expand its per-project drill-down
+  if(openSection==='skills' || openSection==='models'){
+    $('#app').querySelectorAll('tr.urow').forEach(tr=>tr.addEventListener('click',()=>{
+      const k=tr.dataset.uk; usageExpanded.has(k)?usageExpanded.delete(k):usageExpanded.add(k); render();
+    }));
   }
   // skill-filter: client-side filtering without full re-render
   if(openSection==='skills'){
@@ -747,15 +1005,26 @@ function render(){
   saveState();
 }
 
-$('#refresh').addEventListener('click',()=>{ load(true); loadUsage(); });
+$('#refresh').addEventListener('click',()=>{ load(true); loadUsage(); loadLimits(true); });
 $('#filter').addEventListener('input',e=>{filter=e.target.value; if(filter) openSection='projects'; if(DATA) render();});
+
+// page-level date range toggle (scopes the usage sections)
+function syncRangeToggle(){
+  document.querySelectorAll('#rangetoggle button').forEach(b=>b.classList.toggle('on', b.dataset.range===dateRange));
+}
+$('#rangetoggle').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+  dateRange=b.dataset.range; syncRangeToggle(); if(DATA) render(); saveState();
+}));
 $('#auto').addEventListener('click',function(){
   if(autoTimer){clearInterval(autoTimer);autoTimer=null;this.textContent='auto-refresh: off';this.classList.remove('on');}
   else{autoTimer=setInterval(()=>load(true),15000);this.textContent='auto-refresh: 15s';this.classList.add('on');}
 });
 loadState();
+syncRangeToggle();
 load(false);
 loadUsage();
+loadLimits(false);
+setInterval(()=>loadLimits(false), 60000);  // keep the usage tracker current
 </script>
 </body>
 </html>

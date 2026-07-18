@@ -84,14 +84,25 @@ def scan_file(filepath, project_name, session_name):
 
                 ts = _ts_from_entry(entry)
 
-                # Extract model usage
+                # Extract model usage. Skip placeholder models like "<synthetic>"
+                # (harness-generated messages, not real model responses).
                 model = msg.get("model")
-                if model:
+                if model and not model.startswith("<"):
+                    usage = msg.get("usage") or {}
+                    cc = usage.get("cache_creation") or {}
                     model_usages.append({
                         "model": model,
                         "ts": ts,
                         "project": project_name,
                         "session": session_name,
+                        # token counts for cost computation
+                        "in": usage.get("input_tokens", 0) or 0,
+                        "out": usage.get("output_tokens", 0) or 0,
+                        "cr": usage.get("cache_read_input_tokens", 0) or 0,
+                        "cw1": cc.get("ephemeral_1h_input_tokens", 0) or 0,
+                        "cw5": cc.get("ephemeral_5m_input_tokens", 0) or 0,
+                        # fallback: total cache-creation when the 1h/5m split is absent
+                        "cw": usage.get("cache_creation_input_tokens", 0) or 0,
                     })
 
                 # Extract Skill tool invocations from content blocks
@@ -130,7 +141,11 @@ def scan_file(filepath, project_name, session_name):
 
 def collect_session_files(projects_dir):
     """
-    Walk ~/.claude/projects/ and collect all non-agent session .jsonl files.
+    Walk ~/.claude/projects/ and collect ALL transcript .jsonl files, including
+    agent-*.jsonl and nested sub-agent/workflow transcripts. Every file under a
+    project's enc dir is that project's activity — counting only the top-level
+    main-session transcripts undercounts real model usage (and cost), because a
+    huge share of work happens inside sub-agents.
 
     Returns a list of (absolute_path_str, project_name, session_name).
     """
@@ -143,12 +158,13 @@ def collect_session_files(projects_dir):
         if not project_dir.is_dir():
             continue
         project_name = project_dir.name
-        for fpath in sorted(project_dir.iterdir()):
-            if fpath.suffix != ".jsonl":
-                continue
-            if fpath.name.startswith("agent-"):
-                continue
-            session_name = fpath.stem
+        for fpath in project_dir.rglob("*.jsonl"):
+            # session key unique per file within the project (avoids cache
+            # collisions between a nested transcript and a top-level one)
+            try:
+                session_name = str(fpath.relative_to(project_dir))
+            except ValueError:
+                session_name = fpath.stem
             results.append((str(fpath), project_name, session_name))
 
     return results
